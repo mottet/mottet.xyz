@@ -54,6 +54,50 @@ html[data-theme="night"] .art-header .sun { display: none; } html[data-theme="ni
 .art-sprig { width: 120px; height: 24px; margin: 6px auto; stroke: var(--bark-2); fill: none; stroke-linecap: round; }
 .art-sprig .leaf { fill: var(--leaf); stroke: var(--moss); stroke-width: 1; }
 .art-nest { width: 120px; height: 70px; margin: 10px auto 4px; stroke: var(--bark-2); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The tit on its branch in the Feeding card (see MaiaArt.perch). */
+.perch { display: flex; justify-content: center; margin: -4px 0 2px; }
+.perch-art { width: 100%; max-width: 300px; height: auto; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
+.perch-art .bough { stroke: var(--bark); fill: none; }
+.perch-art .leaf { fill: var(--leaf); stroke: var(--moss); stroke-width: 1.1; }
+.perch-art .side-leaf { stroke: none; } .perch-art.leaf-left .side-leaf { fill: var(--side-left); } .perch-art.leaf-right .side-leaf { fill: var(--side-right); }
+.perch-art .eye-line { fill: none; stroke: #1d1a14; stroke-width: 1.2; }
+.perch-art .eye-lid { fill: var(--tit-white); stroke: none; }
+.perch-art .cheek { fill: var(--blush); stroke: none; opacity: .8; }
+.perch-art .chirp { fill: none; stroke: var(--ink-3); stroke-width: 1.2; opacity: 0; }
+.perch-art .z { font-family: Federo, serif; font-size: 17px; fill: var(--ink-2); stroke: none; opacity: 0; }
+.perch-art .heart-rise { fill: var(--blush); stroke: none; transform: translate(160px, 20px); opacity: 0; }
+.perch-art .tit-hop, .perch-art .tit-look, .perch-art .tit-pose, .perch-art .eye-open, .perch-art .side-leaf path { transform-box: fill-box; }
+.perch-art .tit-hop, .perch-art .tit-look, .perch-art .tit-pose { transform-origin: 50% 100%; }
+.perch-art .eye-open { transform-origin: center; }
+.perch-art .z { transform-box: fill-box; transform-origin: center; }
+.mood-sleep .tit-pose { transform: rotate(6deg) translateY(1px); }
+.mood-happy .heart-rise { opacity: .9; transform: translate(162px, 4px); }
+.mood-sleep .z:first-child, .mood-awake .chirp { opacity: .8; }
+@media (prefers-reduced-motion: no-preference) {
+  .mood-sleep .tit-pose { animation: tit-breathe 4.2s ease-in-out infinite; }
+  .mood-sleep .z { animation: z-drift 3.3s ease-out infinite; }
+  .mood-sleep .z:first-child { opacity: 0; }
+  .mood-feeding .tit-pose { animation: tit-bob .9s ease-in-out infinite; }
+  .mood-feeding .eye-open, .mood-awake .eye-open { animation: tit-blink 4.6s infinite; }
+  .mood-feeding .side-leaf path { animation: leaf-glow 1.8s ease-in-out infinite; }
+  .mood-rest .tit-pose { animation: tit-rest 3s ease-in-out infinite; }
+  .mood-awake .tit-look { animation: tit-look 7s steps(1, end) infinite; }
+  .mood-awake .tit-hop { animation: tit-hop 7s ease-in-out infinite; }
+  .mood-awake .chirp { animation: chirp 3.5s ease-out infinite; }
+  .mood-happy .tit-hop { animation: tit-happy-hop .5s ease-out 2; }
+  .mood-happy .heart-rise { animation: heart-rise 1.9s ease-out both; }
+  @keyframes tit-breathe { 0%, 100% { transform: rotate(6deg) scale(1, 1); } 50% { transform: rotate(6deg) scale(1.035, .97); } }
+  @keyframes tit-rest { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .975); } }
+  @keyframes tit-bob { 0%, 100% { transform: translateY(0) rotate(0); } 45% { transform: translateY(-2px) rotate(-4deg); } 60% { transform: translateY(1px) rotate(3deg); } }
+  @keyframes tit-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+  @keyframes tit-look { 0% { transform: scaleX(1); } 40% { transform: scaleX(-1); } 62% { transform: scaleX(1); } }
+  @keyframes tit-hop { 0%, 64%, 76%, 100% { transform: translateY(0); } 70% { transform: translateY(-5px); } }
+  @keyframes tit-happy-hop { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-6px) scale(1.04, .97); } }
+  @keyframes chirp { 0%, 55%, 100% { opacity: 0; } 62%, 80% { opacity: .85; } }
+  @keyframes z-drift { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 20% { opacity: .85; } 100% { opacity: 0; transform: translate(18px, -24px) scale(1.25); } }
+  @keyframes leaf-glow { 0%, 100% { transform: scale(1); opacity: .75; } 50% { transform: scale(1.18); opacity: 1; } }
+  @keyframes heart-rise { 0% { opacity: 0; transform: translate(156px, 24px) scale(.5); } 15% { opacity: 1; } 40% { transform: translate(163px, 10px) scale(1); } 70% { transform: translate(157px, -2px) scale(1.15); opacity: .9; } 100% { opacity: 0; transform: translate(163px, -18px) scale(1.3); } }
+}
 .art-nest .egg { fill: var(--card); stroke: var(--bark); }
 .icon { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .icon .fill { fill: currentColor; stroke: none; }

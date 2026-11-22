@@ -59,6 +59,43 @@ window.MaiaArt = (function () {
       ${tit(650, 84, 1.1, true)}
     </svg>`;
   }
+  // The blue tit on its branch in the Feeding card, as on the watch, in one
+  // of its moods: asleep after a feed (z's drift up), feeding (she bobs and
+  // blinks), resting while paused, awake again once it is time (she looks
+  // about and chirps), and happy for a moment when a feed starts, switches
+  // or stops (a smile, a hop and a rising heart). The stylesheet animates it.
+  const EYES = {
+    awake: '<g class="eye-open"><circle class="bird-eye" cx="8" cy="-10" r="1.9"/><circle cx="8.7" cy="-10.7" r=".6" fill="#fff"/></g>',
+    feeding: '<g class="eye-open"><circle class="bird-eye" cx="8" cy="-10" r="1.9"/><circle cx="8.7" cy="-10.7" r=".6" fill="#fff"/></g>',
+    sleep: '<path class="eye-line" d="M5.9-10.4Q8-8.2 10.1-10.4"/>',
+    rest: '<circle class="bird-eye" cx="8" cy="-10" r="1.9"/><path d="M5.8-10.2A2.2 2.2 0 0 1 10.2-10.2Z" class="eye-lid"/><path class="eye-line" d="M5.8-10.2L10.2-10.2"/>',
+    happy: '<path class="eye-line" d="M5.9-9.4Q8-12 10.1-9.4"/>',
+  };
+  function perch(mood, { side = null, heartDelay = 0 } = {}) {
+    const z = (i, x) => `<text class="z" x="${x}" y="16" style="animation-delay:${i * 1.1}s">z</text>`;
+    return `<svg class="perch-art mood-${mood}${side ? ` leaf-${side}` : ''}" viewBox="0 0 240 96" aria-hidden="true" focusable="false">
+      <g class="bough"><path d="M6 80C50 74 90 82 124 76C160 70 196 78 236 70" stroke-width="3.2"/><path d="M188 75C198 64 212 60 226 62" stroke-width="1.6"/><path d="M46 77C40 66 30 62 18 64" stroke-width="1.6"/></g>
+      <g class="bough">${leaves([[18, 64, 200, .55], [226, 62, -20, .55], [74, 78, 20, .45], [168, 73, 160, .45], [100, 80, 140, .35]])}</g>
+      ${mood === 'feeding' && side ? `<g class="side-leaf" transform="translate(${side === 'left' ? 40 : 200} 77) rotate(${side === 'left' ? 160 : -20}) scale(.7)"><path d="M0 0C6-10 18-14 30-8C22 2 10 6 0 0Z"/></g>` : ''}
+      <g class="tit-spot" transform="translate(120 38) scale(1.75)"><g class="tit-hop"><g class="tit-look"><g class="tit-pose">
+        <g class="bird tit">
+          <path class="bird-tail" d="M-14 2C-20 6-24 12-22 18C-18 14-14 10-11 6Z"/>
+          <path class="bird-belly" d="M-14 0C-14-10-6-16 2-16C12-16 17-8 16 2C15 10 8 14 0 14C-8 14-14 8-14 0Z"/>
+          <path class="bird-wing" d="M-13-2C-8-10 2-12 10-8C6-2-2 2-13-2Z"/>
+          <path class="bird-cap" d="M-2-16C4-20 12-18 15-12C10-11 4-10 0-11C-3-12-4-14-2-16Z"/>
+          <path class="bird-stripe" d="M-1-12C4-12 10-11 14-9C10-7 4-6-1-8Z"/>
+          ${EYES[mood] || EYES.awake}
+          ${mood === 'happy' ? '<ellipse class="cheek" cx="10" cy="-4" rx="2.6" ry="1.5"/>' : ''}
+          <path class="bird-beak" d="M15-11L21-9L15-7Z"/>
+          <path class="bird-line" d="M0 14L-2 20M3 14L4 20M-2 20L-5 21M-2 20L0 22M4 20L7 21M4 20L4 23"/>
+        </g>
+        ${mood === 'awake' ? '<g class="chirp"><path d="M24-14l4-3M25-9h5M24-4l4 2"/></g>' : ''}
+      </g></g></g></g>
+      ${mood === 'sleep' ? `<g class="zs">${z(0, 156)}${z(1, 160)}${z(2, 164)}</g>` : ''}
+      ${mood === 'happy' ? `<g class="heart-rise" style="animation-delay:${-heartDelay}ms"><path d="M0 4C-6-1-9-4-9-8A4.5 4.5 0 0 1 0-10A4.5 4.5 0 0 1 9-8C9-4 6-1 0 4Z"/></g>` : ''}
+    </svg>`;
+  }
+
   const sprig = () => `<svg class="art-sprig" viewBox="0 0 120 24" aria-hidden="true" focusable="false"><path d="M0 12C30 10 50 14 60 12C70 10 90 14 120 12" stroke-width="1.4"/>${leaves([[44, 12, -30, .45], [60, 13, 30, .45], [76, 12, 200, .45], [28, 12, 210, .35], [92, 12, -20, .35]])}</svg>`;
   const nest = () => `<svg class="art-nest" viewBox="0 0 120 70" aria-hidden="true" focusable="false"><path d="M14 38C30 30 90 30 106 38C104 56 88 66 60 66C32 66 16 56 14 38Z"/><path d="M18 42C40 48 80 48 102 42M22 50C44 56 76 56 98 50M26 58C44 62 76 62 94 58" opacity=".6"/><ellipse class="egg" cx="60" cy="36" rx="12" ry="9"/><path d="M8 40C4 30 10 22 20 24M112 40C116 30 110 22 100 24" opacity=".7"/></svg>`;
 
@@ -96,5 +133,5 @@ window.MaiaArt = (function () {
   // The icon for the home screen and the tab: the blue tit on a bough, on moss green.
   const mark = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="g" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#6e8a5e"/><stop offset="1" stop-color="#3f5a39"/></radialGradient></defs><rect width="64" height="64" fill="url(#g)"/><path d="M-2 55C14 51 30 56 44 53C54 51 60 52 66 50" fill="none" stroke="#3b2a17" stroke-width="3.2" stroke-linecap="round"/><path transform="translate(47 52) rotate(-28) scale(.42)" d="M0 0C6-10 18-14 30-8C22 2 10 6 0 0Z" fill="#9fb77a" stroke="#2f4428" stroke-width="2"/><path transform="translate(13 53) rotate(205) scale(.36)" d="M0 0C6-10 18-14 30-8C22 2 10 6 0 0Z" fill="#9fb77a" stroke="#2f4428" stroke-width="2"/><g transform="translate(32 31) scale(1.12)" stroke="#232c3a" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"><path d="M-14 2C-20 6-24 12-22 18C-18 14-14 10-11 6Z" fill="#5b7fb8"/><path d="M-14 0C-14-10-6-16 2-16C12-16 17-8 16 2C15 10 8 14 0 14C-8 14-14 8-14 0Z" fill="#e9d26a"/><path d="M-13-2C-8-10 2-12 10-8C6-2-2 2-13-2Z" fill="#6f8fbf"/><path d="M-2-16C4-20 12-18 15-12C10-11 4-10 0-11C-3-12-4-14-2-16Z" fill="#5b7fb8"/><path d="M-1-12C4-12 10-11 14-9C10-7 4-6-1-8Z" fill="#f6f1e4"/><circle cx="8" cy="-10" r="1.6" fill="#1d1a14" stroke="none"/><path d="M15-11L21-9L15-7Z" fill="#232c3a"/><path d="M0 14L-2 20M3 14L4 20M-2 20L-5 21M-2 20L0 22M4 20L7 21M4 20L4 23" fill="none"/></g></svg>`;
 
-  return { header, sprig, nest, icon, mark, wren, tit, leaf };
+  return { header, sprig, nest, icon, mark, wren, tit, leaf, perch };
 })();

@@ -130,9 +130,10 @@
     document.documentElement.lang = state.role === 'parents' ? 'en' : (state.lang === 'zh' ? 'zh-Hant' : state.lang);
     if (!state.role) app.innerHTML = gate();
     else if (state.role === 'family') app.innerHTML = familyPage();
-    else app.innerHTML = parentsPage();
+    else { birdNotice(); app.innerHTML = parentsPage(); }
     for (const g of app.querySelectorAll('[data-gallery]')) { const left = swiped.get(g.dataset.gallery); if (left) { g.querySelector('.slides').scrollLeft = left; galleryMark(g); } }
     tick();
+    birdSchedule();
   }
   const themeButton = () => `<button class="btn btn-ghost" type="button" data-action="theme" aria-label="${esc(I.t(state.lang, 'theme'))}" title="${esc(I.t(state.lang, 'theme'))}">${A.icon('sun', 'when-day')}${A.icon('moon', 'when-night')}</button>`;
   const langSwitch = () => `<div class="lang-switch" role="group" aria-label="${esc(I.t(state.lang, 'language'))}">${I.LANGS.map(l => `<button type="button" data-action="lang" data-lang="${l}" aria-pressed="${l === state.lang}" lang="${l === 'zh' ? 'zh-Hant' : l}">${esc(I.STRINGS[l].lang)}</button>`).join('')}</div>`;
@@ -216,11 +217,42 @@
       <main id="view-${v}">${({ today: todayView, feeds: feedsView, journal: journalView, care: careView, news: newsView })[v]()}</main>`;
   }
 
+  // ---- the tit in the Feeding card, as on the watch ---------------------------
+  // Asleep for two and a half hours after a feed (as long as the phones wait to
+  // remind), bobbing while she feeds, resting while paused, awake after; happy
+  // with a rising heart for a moment whenever a feed starts, switches or stops,
+  // here, on the other phone or on the watch.
+  const SLEEP_MS = 150 * 60000, HAPPY_MS = 1900;
+  const bird = { sig: undefined, happyAt: 0, timer: null };
+  function birdNotice() {
+    const run = running(), last = lastDone();
+    const sig = run ? `run:${run.id}:${run.side}` : `done:${last ? last.id : ''}`;
+    if (bird.sig !== undefined && sig !== bird.sig) bird.happyAt = Date.now();
+    bird.sig = sig;
+  }
+  function birdMood() {
+    if (Date.now() - bird.happyAt < HAPPY_MS) return 'happy';
+    const run = running(), last = lastDone();
+    if (run) return isPaused(run) ? 'rest' : 'feeding';
+    return last && Date.now() - Date.parse(last.end) < SLEEP_MS ? 'sleep' : 'awake';
+  }
+  const birdArt = () => { const run = running(); return A.perch(birdMood(), { side: run ? run.side : null, heartDelay: Date.now() - bird.happyAt }); };
+  // Redraw the bird alone when the heart is done or when she wakes up.
+  function birdSchedule() {
+    clearTimeout(bird.timer);
+    if (!app.querySelector('[data-perch]')) return;
+    const last = lastDone(), happyLeft = bird.happyAt + HAPPY_MS - Date.now();
+    const wake = !running() && last ? Date.parse(last.end) + SLEEP_MS - Date.now() : -1;
+    const wait = happyLeft > 0 ? happyLeft : wake > 0 ? Math.min(wake, 2 ** 31 - 1) : -1;
+    if (wait > 0) bird.timer = setTimeout(() => { const el = app.querySelector('[data-perch]'); if (el) el.innerHTML = birdArt(); birdSchedule(); }, wait + 50);
+  }
+
   function todayView() {
     const run = running(), last = lastDone(), todays = feeds().filter(f => localDay(f.start) === today());
     const vit = vitaminToday(), next = nextAppointment();
     const suggest = last ? (last.side === 'left' ? 'right' : last.side === 'right' ? 'left' : 'either side') : 'either side';
     return `<section class="card" aria-labelledby="feed-now">
+      <div class="perch" data-perch>${birdArt()}</div>
       <div class="card-head"><h2 id="feed-now" style="margin:0">${run ? `${isPaused(run) ? 'Paused' : 'Feeding'}, ${run.side}` : 'Feeding'}</h2>${run ? `<span class="pill">since ${fmtTime(run.start)}</span>` : ''}</div>
       ${run ? `<div class="timer${isPaused(run) ? ' paused' : ''}" data-feed="${run.id}">${elapsed(feedMs(run))}<small>${isPaused(run) ? `paused at ${fmtTime(pausesOf(run).find(p => !p.end).start)}` : run.side === 'both' ? 'both sides' : `${run.side} side${switchesOf(run).length ? ` since ${fmtTime(switchesOf(run)[switchesOf(run).length - 1].at)}` : ''}`}</small></div>
         <div class="row">${isPaused(run) ? `<button class="btn btn-big btn-primary" type="button" data-action="resume-feed" data-id="${run.id}">${A.icon('play')}Resume</button>` : `<button class="btn btn-big" type="button" data-action="pause-feed" data-id="${run.id}">${A.icon('pause')}Pause</button>`}<button class="btn btn-big btn-bark" type="button" data-action="stop-feed" data-id="${run.id}">${A.icon('stop')}Stop</button></div>

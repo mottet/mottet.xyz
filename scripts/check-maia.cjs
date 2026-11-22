@@ -303,6 +303,11 @@ async function browser() {
     await page.click('[data-action=start-feed][data-side=right]');
     await page.waitForSelector('[data-action=stop-feed]');
     assert.match(await page.locator('#feed-now').textContent(), /Feeding, right/);
+    // The tit on its branch, as on the watch: happy with a heart for a moment at the start, then bobbing.
+    const mood = p => p.locator('[data-perch] svg').getAttribute('class');
+    assert.match(await mood(page), /mood-happy/, 'a heart for the start');
+    await page.waitForFunction(() => document.querySelector('[data-perch] svg').classList.contains('mood-feeding'), null, { timeout: 4000 });
+    assert.match(await mood(page), /leaf-right/, 'a leaf in the colour of her side');
     const other = await phone();
     await login(other, secrets.parents);
     await other.waitForSelector('[data-action=stop-feed]', { timeout: 5000 });
@@ -310,6 +315,7 @@ async function browser() {
     await page.click('[data-action=pause-feed]');
     await page.waitForSelector('[data-action=resume-feed]');
     assert.match(await page.locator('#feed-now').textContent(), /Paused, right/);
+    assert.match(await mood(page), /mood-rest/, 'the tit rests while paused');
     await other.waitForSelector('[data-action=resume-feed]', { timeout: 5000 });
     const frozen = await other.locator('.timer').evaluate(el => el.firstChild.nodeValue);
     await other.waitForTimeout(1300);
@@ -322,6 +328,9 @@ async function browser() {
     assert.deepEqual(await page.evaluate(f => window.MaiaApp.activeSpans(f), { start: new Date(t0).toISOString(), end: new Date(t0 + 30 * m).toISOString(), pauses: [{ start: new Date(t0 + 10 * m).toISOString(), end: new Date(t0 + 15 * m).toISOString() }] }), [[t0, t0 + 10 * m], [t0 + 15 * m, t0 + 30 * m]], 'the strip draws the feed without its pause');
     await other.click('[data-action=stop-feed]');
     await page.waitForSelector('[data-action=start-feed][data-side=left]', { timeout: 5000 });
+    assert.match(await mood(page), /mood-happy/, 'a heart when the other phone stops the feed');
+    await page.waitForFunction(() => document.querySelector('[data-perch] svg').classList.contains('mood-sleep'), null, { timeout: 4000 });
+    assert.equal(await page.locator('[data-perch] .z').count(), 3, 'asleep after a feed, with z\'s');
     assert.match(await page.locator('#view-today .note').first().textContent(), /Last feed just now: right, 0 min\. Next, left\./);
     assert.equal(await page.locator('[data-action=start-feed][data-side=left]').getAttribute('class'), 'btn btn-big btn-primary', 'the other side is suggested');
     // Stopped too early: the last feed can be continued, from either phone; the gap becomes a pause.
