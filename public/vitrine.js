@@ -16,37 +16,45 @@
   const f = n => Number(n.toFixed(1));
   function vase(piece, { className = '', label = true } = {}) {
     const tall = piece & 1, jade = piece & 2, faceted = piece & 4, lily = piece & 8;
-    const H = tall ? 116 : 72, top = 136 - H, b = 27;
+    const H = tall ? 116 : 72, top = 136 - H;
     const fill = jade ? 'url(#v-jade)' : 'url(#v-amber)';
     const stroke = jade ? '#10291f' : '#5e3310';
-    let body, details, rim;
+    let body, details, rim, foot;
     if (faceted) {
-      const n = 12, neck = top + .12 * H, shoulder = top + .32 * H;
-      body = `M${50 - n} ${top + 2}L${50 - n} ${f(neck)}L${50 - b} ${f(shoulder)}L${50 - b + 4} 136H${50 + b - 4}L${50 + b} ${f(shoulder)}L${50 + n} ${f(neck)}L${50 + n} ${top + 2}Z`;
-      details = `<path d="M${50 - n} ${f(neck)}L${50 - b} ${f(shoulder)}L${50 - b + 4} 136H${f(50 - b * .38)}L${f(50 - b * .42)} ${f(shoulder)}L${f(50 - n * .4)} ${f(neck)}Z" fill="#fff" opacity=".2"/>
-        <path d="M${f(50 - n * .4)} ${f(neck)}L${f(50 - b * .42)} ${f(shoulder)}L${f(50 - b * .38)} 136M${f(50 + n * .4)} ${f(neck)}L${f(50 + b * .42)} ${f(shoulder)}L${f(50 + b * .38)} 136M${50 - b} ${f(shoulder)}H${50 + b}M${50 - n} ${f(neck)}H${50 + n}" fill="none" stroke="${stroke}" stroke-width="1.1" opacity=".55"/>`;
-      rim = n + 2;
+      // A cut-glass prism: straight sides, sharp shoulders, three flat faces
+      // lit left, plain front, shaded right.
+      const w = 24, n = 11, neck = top + 8, shoulder = top + 22;
+      body = `M${50 - n} ${top + 2}V${neck}L${50 - w} ${shoulder}V136H${50 + w}V${shoulder}L${50 + n} ${neck}V${top + 2}Z`;
+      const l = 50 - w * .5, r = 50 + w * .5, nl = 50 - n * .45, nr = 50 + n * .45;
+      details = `<path d="M${50 - n} ${neck}L${50 - w} ${shoulder}V136H${l}V${shoulder}L${nl} ${neck}Z" fill="#fff" opacity=".38"/>
+        <path d="M${50 + n} ${neck}L${50 + w} ${shoulder}V136H${r}V${shoulder}L${nr} ${neck}Z" fill="#000" opacity=".28"/>
+        <path d="M${nl} ${neck}L${l} ${shoulder}V136M${nr} ${neck}L${r} ${shoulder}V136M${50 - w} ${shoulder}H${50 + w}M${50 - n} ${neck}H${50 + n}" fill="none" stroke="${stroke}" stroke-width="1.3" stroke-linejoin="round"/>`;
+      rim = n + 2; foot = w + 1;
     } else {
-      const n = 8.5;
-      body = `M${50 - n} ${top + 2}C${50 - n} ${f(top + .3 * H)} ${50 - b - 5} ${f(top + .4 * H)} ${50 - b} ${f(top + .66 * H)}C${50 - b + 1} ${f(top + .87 * H)} ${f(50 - b * .62)} 136 ${50 - 14} 136H${50 + 14}C${f(50 + b * .62)} 136 ${50 + b - 1} ${f(top + .87 * H)} ${50 + b} ${f(top + .66 * H)}C${50 + b + 5} ${f(top + .4 * H)} ${50 + n} ${f(top + .3 * H)} ${50 + n} ${top + 2}Z`;
-      details = `<path d="M${f(50 - b * .62)} ${f(top + .5 * H)}C${f(50 - b * .82)} ${f(top + .68 * H)} ${f(50 - b * .7)} ${f(top + .86 * H)} ${f(50 - b * .45)} 131" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".45"/>
-        <path d="M${50 - b + 3} ${f(top + .7 * H)}C${f(50 - b * .3)} ${f(top + .76 * H)} ${f(50 + b * .3)} ${f(top + .76 * H)} ${50 + b - 3} ${f(top + .7 * H)}" fill="none" stroke="url(#v-brass)" stroke-width="1.6" opacity=".9"/>`;
-      rim = n + 3;
+      // A globe on a neck: tall ones are bottles, short ones squat bowls.
+      const radius = 30, n = 7, cy = 136 - radius, joint = f(cy - Math.sqrt(radius * radius - n * n));
+      body = `M${50 - n} ${top + 2}V${joint}A${radius} ${radius} 0 1 0 ${50 + n} ${joint}V${top + 2}Z`;
+      details = `<path d="M${50 - radius * .62} ${f(cy - radius * .42)}A${radius * .78} ${radius * .78} 0 0 0 ${50 - radius * .5} ${f(cy + radius * .55)}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/>
+        <circle cx="${50 + radius * .35}" cy="${f(cy - radius * .45)}" r="2.6" fill="#fff" opacity=".55"/>
+        <path d="M${50 - radius + 2} ${cy + 6}Q50 ${cy + 16} ${50 + radius - 2} ${cy + 6}" fill="none" stroke="url(#v-brass)" stroke-width="1.8" opacity=".9"/>`;
+      rim = n + 3.5; foot = 18;
     }
+    // A lily is a big white open flower above the mouth; an empty vase shows
+    // its dark mouth and nothing else.
     const flower = lily ? `<g class="v-lily">
-        <path d="M50 ${top + 2}C50 ${top - 6} 53 ${top - 10} 58 ${top - 14}" fill="none" stroke="#4f6b3c" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M50 ${top + 1}C43 ${top - 2} 37 ${top - 8} 35 ${top - 16}C42 ${top - 12} 48 ${top - 7} 50 ${top + 1}Z" fill="#6f8f4f" stroke="#3f5a2e" stroke-width=".9"/>
-        <g transform="translate(58 ${top - 14})" stroke="#b39b78" stroke-width=".9" fill="url(#v-petal)">
-          ${[-150, -30, -122, -58, -90].map(a => `<path d="M0 0C-3.5-4-3.5-12 0-16C3.5-12 3.5-4 0 0Z" transform="rotate(${a + 90})"/>`).join('')}
-          <path d="M-1-2L-3-9M1-2L3-9M0-2V-10" stroke="#c46b33" stroke-width="1"/><circle cx="-3" cy="-9.5" r="1.2" fill="#b8562a" stroke="none"/><circle cx="3" cy="-9.5" r="1.2" fill="#b8562a" stroke="none"/><circle cx="0" cy="-10.5" r="1.2" fill="#b8562a" stroke="none"/>
+        <path d="M50 ${top + 2}V${top - 12}" stroke="#3f5a2e" stroke-width="3" stroke-linecap="round"/>
+        <path d="M50 ${top + 1}C40 ${top - 1} 30 ${top - 6} 24 ${top - 14}C35 ${top - 12} 45 ${top - 7} 50 ${top + 1}ZM50 ${top + 1}C60 ${top - 1} 70 ${top - 6} 76 ${top - 14}C65 ${top - 12} 55 ${top - 7} 50 ${top + 1}Z" fill="#6f8f4f" stroke="#3f5a2e" stroke-width="1"/>
+        <g transform="translate(50 ${top - 14})" stroke="#a9696d" stroke-width="1.6" fill="url(#v-petal)">
+          ${[0, 60, 120, 180, 240, 300].map(a => `<path d="M0 0C-8-6-7-18 0-22C7-18 8-6 0 0Z" transform="rotate(${a + 30})"/>`).join('')}
+          <circle r="5" fill="#e7b34a" stroke="#b8562a"/>
         </g></g>` : '';
     const title = label ? `<title>${R.name(piece)}</title>` : '';
     return `<svg class="v-vase ${className}" viewBox="0 -18 100 156" role="img" aria-label="${R.name(piece)}" data-piece="${piece}">${title}
-      <ellipse cx="50" cy="136" rx="${b + 2}" ry="3.2" fill="#000" opacity=".28"/>
-      <path d="${body}" fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+      <ellipse cx="50" cy="136" rx="${foot}" ry="3.2" fill="#000" opacity=".3"/>
+      <path d="${body}" fill="${fill}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="miter"/>
       ${details}
-      <ellipse cx="50" cy="${top + 2}" rx="${rim}" ry="3.4" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
-      <ellipse cx="50" cy="${top + 2.3}" rx="${rim - 2.6}" ry="2" fill="#120c08" opacity=".72"/>
+      <ellipse cx="50" cy="${top + 2}" rx="${rim}" ry="3.6" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+      <ellipse cx="50" cy="${top + 2.3}" rx="${rim - 2.4}" ry="2.4" fill="#0d0805" opacity=".85"/>
       ${flower}</svg>`;
   }
 
@@ -132,7 +140,7 @@
 
   // ---- The house ---------------------------------------------------------
   let worker = null;
-  try { worker = new Worker('vitrine-worker.js?v=vitrine-2'); } catch { worker = null; }
+  try { worker = new Worker('vitrine-worker.js?v=vitrine-3'); } catch { worker = null; }
   const think = (game, level) => new Promise(resolve => {
     const plain = JSON.parse(JSON.stringify(game));
     if (!worker) return resolve(R.choosePlace(plain, level));
