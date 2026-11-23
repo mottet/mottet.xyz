@@ -214,6 +214,23 @@
         <path d="M84 190L78 200" stroke-width="2"/>
         <path d="M118 186C112 176 126 170 120 160C114 150 128 144 122 134" fill="none" stroke-width="1.6" opacity=".8"/>`,
         handle: `<circle cx="178" cy="290" r="9"/><path d="M178 281V270" stroke-width="2.5"/>`
+      },
+      vitrine: {
+        // A glazed cabinet door: a segmental head, sixteen small panes, and a
+        // round and a faceted vase in amber glass, a lily rising from one.
+        glassTones: ['#e6d8b4', '#cbb48c', '#a7967c'], foliageTone: '#c99a4e',
+        organic: `<path d="M88 172C88 180 80 184 80 192C80 198 84 200 91 200C98 200 102 198 102 192C102 184 94 180 94 172Z"/>
+        <path d="M125 127V133L120 140L122 155H136L138 140L133 133V127Z" fill="#7f9a76"/>`,
+        carving: `<path d="M44 272C60 262 72 270 84 262M176 272C160 262 148 270 136 262"/>
+        <path d="M110 268C104 262 104 254 110 250C116 254 116 262 110 268Z"/>`,
+        frame: 'M0 450V96C0 50 50 30 110 30C170 30 220 50 220 96V450Z',
+        leaf: 'M11 450V100C11 62 56 44 110 44C164 44 209 62 209 100V450Z',
+        pane: 'M36 250V112C36 82 70 68 110 68C150 68 184 82 184 112V250Z',
+        panel: 'M34 280H186V420H34Z',
+        tracery: `<path d="M73 74V250M110 68V250M147 74V250M36 114H184M36 159H184M36 204H184"/>`,
+        clue: `<path d="M91 172C91 166 94 162 98 158"/><path d="M98 158C95 154 96 150 99 148C101 151 100 155 98 158ZM98 158C102 155 106 155 107 157C104 160 101 159 98 158Z"/>`,
+        joinery: `<path d="M48 294H104V350H48ZM116 294H172V350H116ZM48 362H104V408H48ZM116 362H172V408H116Z"/>`,
+        handle: `<path d="M182 288c-6 0-8 6-8 10s4 8 8 8 8-4 8-8-2-10-8-10Z"/><path d="M182 296v8" stroke-width="2.5"/>`
       }
     };
 
@@ -663,9 +680,9 @@
       const floorTrim = [-1, 1].map(side => line([[side * room.halfWidth, .025, room.front], [side * room.halfWidth, .025, room.back]], 'stroke="#3c4934" stroke-width="7"')).join('');
       const backScale = camera.focal / room.back * 3.35 / 450;
       const backDoor = project([-.95, 3.35, room.back]);
-      const windowScale = camera.focal / room.back * 2.25 / 185;
-      const windowOrigin = project([.95 - 79 * windowScale / (camera.focal / room.back), 3.15, room.back]);
-      const window = `<g data-house-object="window" transform="translate(${coords(windowOrigin)}) scale(${windowScale})"><path d="M0 185V58C0-20 158-20 158 58V185Z" fill="url(#h-dusk)" stroke="url(#h-wood)" stroke-width="12"/><path d="M0 185V58C0-20 158-20 158 58V185Z" fill="url(#h-glass-speckle)" stroke="url(#h-brass)" stroke-width="2"/><path d="M79 185V2M0 68C34 69 49 130 79 139C109 130 124 69 158 68M79 14C65 41 35 51 35 90C35 122 79 148 79 185C79 148 123 122 123 90C123 51 93 41 79 14" fill="none" stroke="#526848" stroke-width="3"/><path d="M-11 185H169" stroke="url(#h-wood)" stroke-width="13"/></g>`;
+      // Upstairs the back wall holds a second door where the landing window was.
+      const secondDoor = project([.95, 3.35, room.back]);
+      const vitrineDoor = `<g class="house-door-art" data-door-art="vitrine" transform="translate(${secondDoor[0] - 110 * backScale} ${secondDoor[1]}) scale(${backScale})">${doorFor('vitrine')}</g>`;
       const lamp = project([0, 3.48, 8.3]), lampScale = camera.focal / 8.3 * .55 / 70;
       const pool = project([0, 0, 7.0]), poolScale = camera.focal / 7.0;
       const backGlow = project([0, 2.2, room.back]);
@@ -682,7 +699,7 @@
       ${polygon(floorOutline, 'fill="url(#h-floor)"')}${upstairs ? parquet() : mosaic()}
       ${floorTrim}${ceilingMouldings(upstairs)}${upstairs ? plasterCeiling() : skylight()}
       <ellipse cx="${backGlow[0].toFixed(1)}" cy="${backGlow[1].toFixed(1)}" rx="${(camera.focal / room.back * 3.4).toFixed(1)}" ry="${(camera.focal / room.back * 2.6).toFixed(1)}" fill="url(#h-warm)" opacity=".8"/>
-      ${upstairs ? window : ''}<g class="house-door-art" data-door-art="${upstairs ? 'glyphs' : 'garden'}" transform="translate(${backDoor[0] - 110 * backScale} ${backDoor[1]}) scale(${backScale})">${doorFor(upstairs ? 'glyphs' : 'garden')}</g>
+      ${upstairs ? vitrineDoor : ''}<g class="house-door-art" data-door-art="${upstairs ? 'glyphs' : 'garden'}" transform="translate(${backDoor[0] - 110 * backScale} ${backDoor[1]}) scale(${backScale})">${doorFor(upstairs ? 'glyphs' : 'garden')}</g>
       ${plant(-2.3, 10.35, 1.5)}${structuralArch()}
       ${sideDoor(leftRoom)}${sideDoor(rightRoom, true)}
       ${staircase(upstairs)}${plant(2.48, 4.8, 1.4)}

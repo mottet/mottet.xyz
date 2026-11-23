@@ -99,7 +99,7 @@ HOUSE_TEST_TOOLS=/tmp/malik-test-tools/node_modules npm run test:house
 ```
 
 Set `HOUSE_BASE_URL` to check another server. The check covers real journeys
-through all six doors, floor history, return routes, current-room indication,
+through all seven doors, floor history, return routes, current-room indication,
 keyboard focus, canvas input isolation, mobile layout, and reduced motion.
 It also verifies uniform SVG scaling, stable object placement, a shared vanishing
 point, and mobile touch targets across portrait, landscape, and wide viewports.
@@ -117,6 +117,26 @@ timer, grey scrawls, a crossed-out blot, an ink pot and a quill; the lettered
 cartouche moved to the lower right corner to make room. Nothing in the house
 shows a spell shape: players are meant to discover those on the sheet. The
 floor plan shows the room as a full-width row above the two landing rooms.
+
+The seventh room, Vitrine (`/vitrine.html`), is the second door on the landing's
+back wall, where the window was: a glazed cabinet door with a segmental head,
+sixteen small panes and a round and a faceted vase etched in amber glass. The
+floor plan's upper row splits between Glyphs and Vitrine. It is not on the
+board yet. The game is an original take on the "choose your opponent's piece"
+family: sixteen vases (tall or short, amber or jade, round or faceted, a lily or
+empty) on a four-by-four cabinet; you set the vase handed to you, then choose
+one from the shelf for the other player, and whoever completes a row, column or
+long diagonal of four sharing a trait wins (an option counts two-by-two
+squares too). The rules are `public/vitrine-rules.js`, shared with
+`vitrine-server.js`, which keeps online tables under a four-letter code (a
+link with `#table=CODE` joins; a seat key in sessionStorage takes the seat back
+after a reload or a dropped connection, kept for three minutes). The house
+plays gently (it sometimes misses a win or hands one over) or sharply (it
+never hands a win over while a safe vase remains and searches to the end once
+eight niches or fewer are left), thinking in `vitrine-worker.js`. Run
+`HOUSE_TEST_TOOLS=... npm run test:vitrine` (`--unit` for the rules alone);
+the browser part needs a server with `vitrine-server.js` attached, so restart
+the `mottet` service after changing that file or the rules.
 
 The maze garden adapts its grid to the available screen while keeping square
 cells, fixed straight wall edges and a compact botanical border. Complete frames are composed off screen and

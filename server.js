@@ -45,6 +45,7 @@ const socket = require('socket.io');
 const io = socket(server);
 io.sockets.on('connection', newConnection);
 const glyphs = require('./glyphs-server.js')(io);
+require('./vitrine-server.js')(io);
 maia.attach(io);
 
 // The forge (/glyphs-editor.html) writes the glyphs data file back. It needs
