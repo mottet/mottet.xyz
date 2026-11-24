@@ -1,53 +1,94 @@
 'use strict';
 
-// Seven wooden ways connect the hall to the room stations. Keep the board
-// static between interactions: only the pawn and camera move during a journey.
+// Wooden ways wander from an off-centre hall, fork at landings, and reach seven
+// room stations. Keep the board static between interactions: only the pawn
+// and camera move during a journey.
 (() => {
   const host = document.getElementById('board');
   if (!host) return;
-  const WORLD = 4000, C = 2000, hallR = 300, stationR = 230, VIEW = 1150;
+  const WORLD = 4000, C = 2000, hallR = 300, stationR = 230, landingR = 92, VIEW = 1150;
+  // The hall stands off centre. Ways wander out from it, two of them fork at
+  // landings, and the rooms lie at uneven distances in every direction.
+  const HALL = [1550, 1800], hallSpot = [HALL[0], HALL[1] + 150];
   const rooms = [
-    { id: 'garden', name: 'Maze garden', href: '/laby.html', icon: 'icon-garden', angle: -90, distance: 1220, floor: 'ground' },
-    { id: 'salon', name: 'Games room', href: '/urBoard.html', icon: 'icon-salon', angle: 40, distance: 1280, floor: 'ground' },
-    { id: 'studio', name: 'Drawing studio', href: '/drawing.html', icon: 'icon-studio', angle: 140, distance: 1280, floor: 'ground' },
-    { id: 'music', name: 'Musical Mining', href: '/musical-mining/', icon: 'icon-music', angle: -42, distance: 1390, floor: 'first' },
-    { id: 'laboratory', name: 'Chemical Rakoon', href: '/chemical-rakoon/', icon: 'icon-laboratory', angle: -145, distance: 1390, floor: 'first' },
-    { id: 'glyphs', name: 'Glyphs', href: '/glyphs.html', icon: 'icon-glyphs', angle: 90, distance: 1220, floor: 'first' },
-    { id: 'vitrine', name: 'Vitrine', href: '/vitrine.html', icon: 'icon-vitrine', angle: 0, distance: 1240, floor: 'first' }
+    { id: 'garden', name: 'Maze garden', href: '/laby.html', icon: 'icon-garden', at: [1750, 700], floor: 'ground' },
+    { id: 'salon', name: 'Games room', href: '/urBoard.html', icon: 'icon-salon', at: [3050, 3050], floor: 'ground' },
+    { id: 'studio', name: 'Drawing studio', href: '/drawing.html', icon: 'icon-studio', at: [780, 2850], floor: 'ground' },
+    { id: 'music', name: 'Musical Mining', href: '/musical-mining/', icon: 'icon-music', at: [3050, 760], floor: 'first' },
+    { id: 'laboratory', name: 'Chemical Rakoon', href: '/chemical-rakoon/', icon: 'icon-laboratory', at: [720, 1020], floor: 'first' },
+    { id: 'glyphs', name: 'Glyphs', href: '/glyphs.html', icon: 'icon-glyphs', at: [1950, 3250], floor: 'first' },
+    { id: 'vitrine', name: 'Vitrine', href: '/vitrine.html', icon: 'icon-vitrine', at: [3250, 1850], floor: 'first' }
+  ];
+  // A stair climbs to a landing where the two upper rooms part; a ground
+  // floor plaza splits the way to Glyphs from the way to the Games room.
+  const landings = { stair: [2500, 1350], plaza: [2150, 2450] };
+  const ways = [
+    { id: 'laboratory', from: 'hall', to: 'laboratory', via: [[1020, 1880], [900, 1640], [1100, 1420]] },
+    { id: 'garden', from: 'hall', to: 'garden', via: [[1300, 1330], [1560, 1260], [1480, 1080], [1700, 1120]] },
+    { id: 'stair', from: 'hall', to: 'stair', floor: 'first', via: [[2050, 1700], [2200, 1830], [2330, 1600]] },
+    { id: 'music', from: 'stair', to: 'music', via: [[2440, 1080], [2640, 1180], [2700, 1000]] },
+    { id: 'vitrine', from: 'stair', to: 'vitrine', via: [[2760, 1340], [2960, 1520], [2800, 1760]] },
+    { id: 'studio', from: 'hall', to: 'studio', via: [[1300, 2280], [1450, 2560], [1180, 2700]] },
+    { id: 'plaza', from: 'hall', to: 'plaza', floor: 'ground', via: [[1760, 2280], [1980, 2240], [1900, 2440]] },
+    { id: 'glyphs', from: 'plaza', to: 'glyphs', via: [[2400, 2680], [2480, 2960], [2300, 3080]] },
+    { id: 'salon', from: 'plaza', to: 'salon', via: [[2560, 2380], [2780, 2560], [2620, 2780]] }
   ];
   const rad = a => a * Math.PI / 180;
+  const deg = ([x, y]) => Math.atan2(y, x) * 180 / Math.PI;
   const f = n => Number(n.toFixed(1));
   const bezier = ([p0, p1, p2, p3], t) => {
     const s = 1 - t;
     return [0, 1].map(axis => s ** 3 * p0[axis] + 3 * s * s * t * p1[axis] + 3 * s * t * t * p2[axis] + t ** 3 * p3[axis]);
   };
-  rooms.forEach((room, i) => {
-    const dir = [Math.cos(rad(room.angle)), Math.sin(rad(room.angle))];
-    const normal = [-dir[1], dir[0]];
-    room.at = [C + dir[0] * room.distance, C + dir[1] * room.distance];
-    const p0 = [C + dir[0] * hallR, C + dir[1] * hallR];
-    const p3 = [room.at[0] - dir[0] * stationR, room.at[1] - dir[1] * stationR];
-    const span = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
-    const bend = (room.floor === 'first' ? 150 : 230) * (i % 2 ? 1 : -1);
-    room.curve = [p0, [p0[0] + dir[0] * span * .35 + normal[0] * bend, p0[1] + dir[1] * span * .35 + normal[1] * bend], [p3[0] - dir[0] * span * .35 - normal[0] * bend, p3[1] - dir[1] * span * .35 - normal[1] * bend], p3];
-    // Arc-length samples so the pawn walks at an even pace.
-    const samples = Array.from({ length: 241 }, (_, k) => bezier(room.curve, k / 240));
+  const unit = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
+  const placeAt = id => id === 'hall' ? HALL : landings[id] || rooms.find(room => room.id === id).at;
+  const edgeOf = id => id === 'hall' ? hallR : landings[id] ? landingR - 12 : stationR;
+  // Arc-length samples so the pawn walks at an even pace.
+  const measure = samples => {
     const lengths = [0];
     samples.slice(1).forEach((p, k) => lengths.push(lengths[k] + Math.hypot(p[0] - samples[k][0], p[1] - samples[k][1])));
-    room.length = lengths[240];
-    room.samples = samples;
-    room.lengths = lengths;
-    room.dir = dir;
+    return { samples, lengths, length: lengths[lengths.length - 1] };
+  };
+  ways.forEach(way => {
+    // A Catmull-Rom spline from edge to edge, leaving and arriving radially.
+    const start = placeAt(way.from), end = placeAt(way.to), first = way.via[0], last = way.via[way.via.length - 1];
+    const out = unit(start, first), back = unit(end, last);
+    const points = [[start[0] + out[0] * edgeOf(way.from), start[1] + out[1] * edgeOf(way.from)], ...way.via, [end[0] + back[0] * edgeOf(way.to), end[1] + back[1] * edgeOf(way.to)]];
+    const ext = [start, ...points, end];
+    const samples = [];
+    for (let i = 1; i < ext.length - 2; i++) {
+      const [p0, p1, p2, p3] = ext.slice(i - 1, i + 3);
+      const piece = [p1, [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6], p2];
+      for (let k = i === 1 ? 0 : 1; k <= 60; k++) samples.push(bezier(piece, k / 60));
+    }
+    way.room = rooms.find(room => room.id === way.to);
+    way.floor = way.floor || way.room.floor;
+    // Trunks are broad; a way from the hall tapers, a branch starts narrower.
+    [way.w0, way.w1] = way.room ? (way.from === 'hall' ? [31, 21] : [27, 20]) : [36, 31];
+    Object.assign(way, measure(samples));
   });
-  const pointAt = (room, fraction) => {
-    const target = Math.min(Math.max(fraction, 0), 1) * room.length;
-    let k = room.lengths.findIndex(d => d >= target);
-    if (k <= 0) return { at: room.samples[0], tangent: room.dir };
-    const a = room.samples[k - 1], b = room.samples[k];
-    const t = (target - room.lengths[k - 1]) / (room.lengths[k] - room.lengths[k - 1] || 1);
+  rooms.forEach(room => {
+    room.route = [];
+    for (let way = ways.find(w => w.to === room.id); way; way = ways.find(w => w.to === way.from)) room.route.unshift(way);
+    room.path = measure(room.route.flatMap(way => way.samples));
+  });
+  const pointAt = (path, fraction) => {
+    const target = Math.min(Math.max(fraction, 0), 1) * path.length;
+    const k = Math.max(1, path.lengths.findIndex(d => d >= target));
+    const a = path.samples[k - 1], b = path.samples[k];
+    const t = Math.min(Math.max((target - path.lengths[k - 1]) / (path.lengths[k] - path.lengths[k - 1] || 1), 0), 1);
     const at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return { at, tangent: [(b[0] - a[0]) / len, (b[1] - a[1]) / len] };
+  };
+  // A journey goes back along the current route as far as the fork it
+  // shares with the destination's route, then out along the new one.
+  const routeOf = id => rooms.find(room => room.id === id)?.route || [];
+  const journey = (from, to) => {
+    const a = routeOf(from), b = routeOf(to);
+    let k = 0;
+    while (k < a.length && k < b.length && a[k] === b[k]) k++;
+    return measure([...a.slice(k).reverse().flatMap(way => [...way.samples].reverse()), ...b.slice(k).flatMap(way => way.samples)]);
   };
 
   const defs = `<defs>
@@ -210,14 +251,14 @@
 
   // A simple tapered path retains the curved route, with treads for stairs.
   // Sixty samples keep the edge smooth without hundreds of path segments.
-  const way = room => {
+  const way = (w, index) => {
     const steps = 60;
     const left = [], right = [], spine = [], treads = [], joints = [], studs = [], rails = [[], []], posts = [];
     for (let k = 0; k <= steps; k++) {
       const fraction = k / steps;
-      const { at, tangent } = pointAt(room, fraction);
+      const { at, tangent } = pointAt(w, fraction);
       const n = [-tangent[1], tangent[0]];
-      const half = 31 - 10 * fraction;
+      const half = w.w0 + (w.w1 - w.w0) * fraction;
       left.push(`${f(at[0] + n[0] * half)} ${f(at[1] + n[1] * half)}`);
       right.push(`${f(at[0] - n[0] * half)} ${f(at[1] - n[1] * half)}`);
       spine.push(`${f(at[0])} ${f(at[1])}`);
@@ -228,23 +269,23 @@
           studs.push(`M${f(x - 2)} ${y}a2 2 0 1 0 4 0a2 2 0 1 0-4 0Z`);
         }
       }
-      if (room.floor === 'first') {
+      if (w.floor === 'first') {
         [-1, 1].forEach((side, i) => {
           rails[i].push(`${f(at[0] + n[0] * (half + 14) * side)} ${f(at[1] + n[1] * (half + 14) * side)}`);
           if (k % 12 === 0) posts.push(`M${f(at[0] + n[0] * half * side)} ${f(at[1] + n[1] * half * side)}l${f(n[0] * 14 * side)} ${f(n[1] * 14 * side)}`);
         });
       }
-      if (room.floor === 'first' && k % 3 === 1) treads.push(`M${f(at[0] + n[0] * (half - 3))} ${f(at[1] + n[1] * (half - 3))}L${f(at[0] - n[0] * (half - 3))} ${f(at[1] - n[1] * (half - 3))}`);
+      if (w.floor === 'first' && k % 3 === 1) treads.push(`M${f(at[0] + n[0] * (half - 3))} ${f(at[1] + n[1] * (half - 3))}L${f(at[0] - n[0] * (half - 3))} ${f(at[1] - n[1] * (half - 3))}`);
     }
     const band = `M${left.join('L')}L${right.reverse().join('L')}Z`;
-    const mid = pointAt(room, .53);
+    const mid = pointAt(w, .53);
     // A thinner vine twines across the stem, with leaves and buds on its
     // outside curves and a lamp on a curved stalk at each third.
     const vine = [], sprouts = [];
-    const flip = room.id === 'salon' || room.id === 'laboratory' ? -1 : 1;
+    const flip = index % 2 ? -1 : 1;
     for (let k = 0; k <= steps; k++) {
       const fraction = k / steps;
-      const { at, tangent } = pointAt(room, fraction);
+      const { at, tangent } = pointAt(w, fraction);
       const n = [-tangent[1], tangent[0]];
       const swing = Math.sin(fraction * Math.PI * 5) * flip * (26 - 8 * fraction);
       vine.push([f(at[0] + n[0] * swing), f(at[1] + n[1] * swing)]);
@@ -256,21 +297,25 @@
     }
     const vinePath = vine.slice(1).map((p, k) => `Q${vine[k]} ${f((vine[k][0] + p[0]) / 2)} ${f((vine[k][1] + p[1]) / 2)}`).join('');
     const lamps = [.3, .72].map((fraction, i) => {
-      const { at, tangent } = pointAt(room, fraction);
+      const { at, tangent } = pointAt(w, fraction);
       const side = (i ? -1 : 1) * flip;
       const edge = [f(at[0] - tangent[1] * 38 * side), f(at[1] + tangent[0] * 38 * side)];
-      return `<use href="#w-lamp" transform="translate(${edge}) rotate(${f(room.angle + 90 - 90 * side)}) scale(${side},1)"/>`;
+      return `<use href="#w-lamp" transform="translate(${edge}) rotate(${f(deg(tangent) + 90 - 90 * side)}) scale(${side},1)"/>`;
     }).join('');
-    const ornament = `<g aria-hidden="true" pointer-events="none"><path d="M${vine[0]}${vinePath}" fill="none" stroke="#dcc68e" stroke-width="2.2" stroke-opacity=".9" stroke-linecap="round"/>${sprouts.join('')}${lamps}<use href="#w-sprig" transform="translate(${f(mid.at[0] - mid.tangent[1] * 100)} ${f(mid.at[1] + mid.tangent[0] * 100)}) rotate(${f(room.angle + 90)}) scale(1.1)" opacity=".8"/></g>`;
-    return `<a class="world-way" href="#${room.id}" data-way="${room.id}" aria-label="Follow the ${room.floor === 'first' ? 'stairs' : 'stem'} to the ${room.name}">
-      <path d="M${spine.join('L')}" fill="none" stroke="transparent" stroke-width="150"/>
+    const ornament = `<g aria-hidden="true" pointer-events="none"><path d="M${vine[0]}${vinePath}" fill="none" stroke="#dcc68e" stroke-width="2.2" stroke-opacity=".9" stroke-linecap="round"/>${sprouts.join('')}${lamps}<use href="#w-sprig" transform="translate(${f(mid.at[0] - mid.tangent[1] * 100)} ${f(mid.at[1] + mid.tangent[0] * 100)}) rotate(${f(deg(mid.tangent) + 90)}) scale(1.1)" opacity=".8"/></g>`;
+    const room = w.room;
+    const open = room
+      ? `<a class="world-way" href="#${room.id}" data-way="${room.id}" aria-label="Follow the ${w.floor === 'first' ? 'stairs' : 'stem'} to the ${room.name}">
+      <path d="M${spine.join('L')}" fill="none" stroke="transparent" stroke-width="150"/>`
+      : `<g class="world-trunk" data-trunk="${w.id}" aria-hidden="true">`;
+    return `${open}
       <path class="world-way-band" d="${band}" fill="url(#w-wood)" stroke="#c9ab6a" stroke-width="3" stroke-linejoin="round"/>
       <path d="${band}" fill="url(#w-grain)" pointer-events="none"/>
       <path d="M${spine.join('L')}" fill="none" stroke="#d9bd7e" stroke-width="1" opacity=".5" pointer-events="none"/>
       <path d="${joints.join('')}" stroke="#34291f" stroke-width="2" opacity=".7"/>
       <path d="${studs.join('')}" fill="#d5bd79"/>
       ${treads.length ? `<path d="${treads.join('')}" stroke="#d8c07a" stroke-width="2.4" stroke-linecap="round"/><path d="${rails.map(side => 'M' + side.join('L')).join('')}" fill="none" stroke="#687858" stroke-width="4" stroke-linecap="round"/><path d="${posts.join('')}" stroke="#9c9161" stroke-width="3"/>` : ''}
-    </a>${ornament}`;
+    ${room ? '</a>' : '</g>'}${ornament}`;
   };
 
   const station = room => {
@@ -293,8 +338,11 @@
 
   const signpost = room => {
     // The signpost is the room's emblem in a brass ring, pointing down its stem.
-    const d = room.dir;
-    const [x, y] = [C + d[0] * (hallR + 118), C + d[1] * (hallR + 118)];
+    // Rooms that share a trunk fan their signs along the hall ring beside it.
+    const trunk = room.route[0], sharing = rooms.filter(other => other.route[0] === trunk);
+    room.angle = deg(unit(HALL, trunk.via[0])) + (sharing.length > 1 ? (sharing.indexOf(room) ? 17 : -17) : 0);
+    const d = [Math.cos(rad(room.angle)), Math.sin(rad(room.angle))];
+    const [x, y] = [HALL[0] + d[0] * (hallR + 118), HALL[1] + d[1] * (hallR + 118)];
     const width = room.name.length * 10.5 + 30;
     return `<a class="world-sign" href="#${room.id}" data-sign="${room.id}" aria-label="Set off for the ${room.name}" transform="translate(${f(x)} ${f(y)})">
       <g transform="rotate(${f(room.angle)})"><path d="M58-10L74 0L58 10" fill="url(#w-brass)" stroke="#5a4421" stroke-width="1.2" stroke-linejoin="round"/></g>
@@ -426,13 +474,13 @@
     const motifs = [[], []];
     for (let i = 0; i < 36; i++) {
       const angle = i * Math.PI / 18;
-      const at = (r, turn = 0) => `${f(C + Math.cos(angle + turn) * r)} ${f(C + Math.sin(angle + turn) * r)}`;
+      const at = (r, turn = 0) => `${f(HALL[0] + Math.cos(angle + turn) * r)} ${f(HALL[1] + Math.sin(angle + turn) * r)}`;
       motifs[i % 2].push(`M${at(345)}Q${at(362, -.024)} ${at(380)}Q${at(362, .024)} ${at(345)}Z`);
     }
-    return `<g aria-hidden="true" pointer-events="none"><circle cx="${C}" cy="${C}" r="390" fill="#e4dcc1" stroke="#7b8b68" stroke-width="6"/><circle cx="${C}" cy="${C}" r="362" fill="none" stroke="#7c8f71" stroke-width="42"/><path d="${motifs[0].join('')}" fill="#c2ad90" stroke="#d5c998" stroke-width="1"/><path d="${motifs[1].join('')}" fill="#d9d2ab" stroke="#b4b48a" stroke-width="1"/><circle cx="${C}" cy="${C}" r="333" fill="none" stroke="#a99a6b" stroke-width="3"/></g>`;
+    return `<g aria-hidden="true" pointer-events="none"><circle cx="${HALL[0]}" cy="${HALL[1]}" r="390" fill="#e4dcc1" stroke="#7b8b68" stroke-width="6"/><circle cx="${HALL[0]}" cy="${HALL[1]}" r="362" fill="none" stroke="#7c8f71" stroke-width="42"/><path d="${motifs[0].join('')}" fill="#c2ad90" stroke="#d5c998" stroke-width="1"/><path d="${motifs[1].join('')}" fill="#d9d2ab" stroke="#b4b48a" stroke-width="1"/><circle cx="${HALL[0]}" cy="${HALL[1]}" r="333" fill="none" stroke="#a99a6b" stroke-width="3"/></g>`;
   })();
 
-  const cartouche = `<g class="world-cartouche" transform="translate(3120 3500) scale(.78)" aria-hidden="true" pointer-events="none">
+  const cartouche = `<g class="world-cartouche" transform="translate(900 3560) scale(.78)" aria-hidden="true" pointer-events="none">
     <path d="M-510-120H510Q520-70 565-60V60Q520 70 510 120H-510Q-520 70-565 60V-60Q-520-70-510-120Z" fill="#334e3f" stroke="url(#w-brass)" stroke-width="4"/>
     <path d="M-492-101H492Q506-58 546-46V46Q506 58 492 101H-492Q-506 58-546 46V-46Q-506-58-492-101Z" fill="none" stroke="#bbac78" stroke-width="1.5"/>
     <use href="#w-sprig" transform="translate(0 -112) scale(1.1)"/>
@@ -443,38 +491,63 @@
   </g>`;
 
   const hall = `<g class="world-hall">
-    <circle cx="${C}" cy="${C}" r="${hallR}" fill="url(#w-wood)" stroke="#c9ab6a" stroke-width="3"/>
-    <circle cx="${C}" cy="${C}" r="${hallR}" fill="url(#w-grain)"/>
-    <circle cx="${C}" cy="${C}" r="${hallR + 18}" fill="none" stroke="#8d825e" stroke-width="1.5"/>
-    <circle cx="${C}" cy="${C}" r="${hallR - 30}" fill="#e9e2c8" stroke="#c9ab6a" stroke-width="3"/>
-    ${rosette(C, C, 210, 12)}
-    <circle cx="${C}" cy="${C}" r="96" fill="#2e4c3d" stroke="#c9ab6a" stroke-width="3"/>
-    <g transform="translate(${C} ${C - 44}) scale(3.4)" color="#efe2a8"><use href="#w-mark"/></g>
-    <text class="world-hall-name" x="${C}" y="${C + 58}" text-anchor="middle">Hall</text>
+    <circle cx="${HALL[0]}" cy="${HALL[1]}" r="${hallR}" fill="url(#w-wood)" stroke="#c9ab6a" stroke-width="3"/>
+    <circle cx="${HALL[0]}" cy="${HALL[1]}" r="${hallR}" fill="url(#w-grain)"/>
+    <circle cx="${HALL[0]}" cy="${HALL[1]}" r="${hallR + 18}" fill="none" stroke="#8d825e" stroke-width="1.5"/>
+    <circle cx="${HALL[0]}" cy="${HALL[1]}" r="${hallR - 30}" fill="#e9e2c8" stroke="#c9ab6a" stroke-width="3"/>
+    ${rosette(HALL[0], HALL[1], 210, 12)}
+    <circle cx="${HALL[0]}" cy="${HALL[1]}" r="96" fill="#2e4c3d" stroke="#c9ab6a" stroke-width="3"/>
+    <g transform="translate(${HALL[0]} ${HALL[1] - 44}) scale(3.4)" color="#efe2a8"><use href="#w-mark"/></g>
+    <text class="world-hall-name" x="${HALL[0]}" y="${HALL[1] + 58}" text-anchor="middle">Hall</text>
   </g>`;
 
-  // Whiplash sprays grow from the hall ring into the seven gaps between the
-  // stems, scaled to each gap; alternate ones are mirrored.
-  const sprays = rooms.map((room, i) => {
-    // Rooms are listed clockwise from the garden except the two upper ones.
-    const order = ['garden', 'music', 'vitrine', 'salon', 'glyphs', 'studio', 'laboratory'];
-    const a = rooms.find(r => r.id === order[i]).angle, b = rooms.find(r => r.id === order[(i + 1) % order.length]).angle;
-    const gap = ((b - a) % 360 + 360) % 360;
-    const scale = (.62 + gap / 170).toFixed(2);
-    return `<use href="#w-spray" transform="translate(${C} ${C}) rotate(${f(a + gap / 2)}) translate(436 0) scale(${scale} ${i % 2 ? -scale : scale})"/>`;
+
+  // Each landing is a small medallion over the joins of its ways: walnut,
+  // a brass ring, and one path of petals around a brass boss.
+  const landingDiscs = Object.entries(landings).map(([id, [x, y]]) => {
+    const n = id === 'stair' ? 8 : 10, r = landingR - 20;
+    const at = (a, d) => `${f(x + Math.cos(a) * d)} ${f(y + Math.sin(a) * d)}`;
+    const petals = Array.from({ length: n }, (_, i) => { const a = i * Math.PI * 2 / n; return `M${x} ${y}Q${at(a - .45, r * .7)} ${at(a, r)}Q${at(a + .45, r * .7)} ${x} ${y}Z`; }).join('');
+    return `<g class="world-landing" data-landing="${id}" aria-hidden="true" pointer-events="none">
+    <circle cx="${x}" cy="${y}" r="${landingR}" fill="url(#w-wood)" stroke="#c9ab6a" stroke-width="3"/>
+    <circle cx="${x}" cy="${y}" r="${landingR - 12}" fill="#d9d0ae" stroke="url(#w-brass)" stroke-width="2.5"/>
+    <path d="${petals}" fill="url(#w-sage)" stroke="#44563f" stroke-width="1.2"/>
+    <circle cx="${x}" cy="${y}" r="13" fill="url(#w-brass)" stroke="#5a4a2a" stroke-width="1"/></g>`;
   }).join('');
-  const wreaths = rooms.map(room => `<use href="#w-wreath" transform="translate(${f(room.at[0])} ${f(room.at[1])}) rotate(${f(room.angle)})"/>`).join('');
-  const fauna = [
-    ['w-dragonfly', 1120, 1500, 34, 1], ['w-dragonfly', 2960, 2620, -140, .9], ['w-dragonfly', 2250, 760, 112, .85], ['w-dragonfly', 760, 3000, -48, .95],
-    ['w-butterfly', 2860, 1250, 20, 1], ['w-butterfly', 1040, 2440, -24, .9], ['w-butterfly', 2600, 3560, 160, .85], ['w-butterfly', 1600, 560, -150, .8],
-    ['w-petal', 1500, 1000, 30, 1.6], ['w-petal', 2560, 1120, -60, 1.4], ['w-petal', 2700, 2900, 120, 1.5], ['w-petal', 1300, 2800, 200, 1.3], ['w-petal', 1420, 3540, 80, 1.5], ['w-petal', 3560, 2700, -110, 1.4], ['w-petal', 880, 1960, 150, 1.4], ['w-petal', 2080, 1500, 10, 1.2]
-  ].map(([id, x, y, angle, scale]) => `<use href="#${id}" transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})"/>`).join('');
-  const inlay = `<g fill="none"><circle cx="${C}" cy="${C}" r="940" stroke="#b39f72" stroke-width="2" opacity=".55"/><circle cx="${C}" cy="${C}" r="954" stroke="#9c8659" stroke-width="5" stroke-dasharray="0 36" stroke-linecap="round" opacity=".7"/><circle cx="${C}" cy="${C}" r="1330" stroke="#a89a6c" stroke-width="1.5" stroke-dasharray="3 18" opacity=".6"/><circle cx="${C}" cy="${C}" r="1700" stroke="#b39f72" stroke-width="1.5" opacity=".35"/></g>`;
+
+  // Whiplash sprays grow from the hall ring into the uneven gaps between
+  // the ways leaving it, scaled to each gap; alternate ones are mirrored.
+  const departures = ways.filter(w => w.from === 'hall').map(w => deg(unit(HALL, w.via[0]))).sort((a, b) => a - b);
+  const sprays = departures.map((a, i) => {
+    const b = departures[(i + 1) % departures.length];
+    const gap = ((b - a) % 360 + 360) % 360 || 360;
+    const scale = Math.min(.62 + gap / 170, 1.25).toFixed(2);
+    return `<use href="#w-spray" transform="translate(${HALL[0]} ${HALL[1]}) rotate(${f(a + gap / 2)}) translate(436 0) scale(${scale} ${i % 2 ? -scale : scale})"/>`;
+  }).join('');
+  const wreaths = rooms.map(room => `<use href="#w-wreath" transform="translate(${f(room.at[0])} ${f(room.at[1])}) rotate(${f(deg(pointAt(room.path, 1).tangent))})"/>`).join('');
+  // Dragonflies, butterflies and petals settle wherever the board is open,
+  // from a fixed seed so the scatter never changes between visits.
+  const fauna = (() => {
+    let seed = 20261124;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const clear = [[HALL, 680], ...rooms.map(room => [room.at, 500]), ...Object.values(landings).map(p => [p, 200]), [[900, 3560], 480]];
+    const kinds = ['w-dragonfly', 'w-petal', 'w-butterfly', 'w-petal'], out = [];
+    for (let tries = 0; out.length < 18 && tries < 2000; tries++) {
+      const p = [330 + rnd() * 3340, 330 + rnd() * 3340];
+      if (clear.some(([c, r]) => Math.hypot(p[0] - c[0], p[1] - c[1]) < r)) continue;
+      if (ways.some(w => w.samples.some((q, i) => i % 6 === 0 && Math.hypot(p[0] - q[0], p[1] - q[1]) < 130))) continue;
+      if (out.some(q => Math.hypot(p[0] - q.p[0], p[1] - q.p[1]) < 300)) continue;
+      const id = kinds[out.length % 4];
+      out.push({ p, id, angle: Math.round(rnd() * 360 - 180), scale: id === 'w-petal' ? 1.2 + rnd() * .4 : .8 + rnd() * .2 });
+    }
+    return out.map(({ p, id, angle, scale }) => `<use href="#${id}" transform="translate(${f(p[0])} ${f(p[1])}) rotate(${angle}) scale(${scale.toFixed(2)})"/>`).join('');
+  })();
+  const inlay = `<g fill="none"><circle cx="${HALL[0]}" cy="${HALL[1]}" r="560" stroke="#b39f72" stroke-width="2" opacity=".5"/><circle cx="${HALL[0]}" cy="${HALL[1]}" r="574" stroke="#9c8659" stroke-width="5" stroke-dasharray="0 36" stroke-linecap="round" opacity=".6"/></g>`;
 
   const corners = [[210, 210, -45], [3790, 210, 45], [3790, 3790, 135], [210, 3790, 225]]
     .map(([x, y, angle]) => `<use href="#w-sprig" transform="translate(${x} ${y}) rotate(${angle}) scale(2.5)"/>`).join('');
 
-  host.innerHTML = `<div class="world" id="board-world"><svg viewBox="0 0 ${WORLD} ${WORLD}" width="${WORLD}" height="${WORLD}" role="img" aria-label="A huge board: the hall at the centre with wooden ways and stairs leading out to the seven rooms" focusable="false">${defs}<defs>${craftDefs}</defs>
+  host.innerHTML = `<div class="world" id="board-world"><svg viewBox="0 0 ${WORLD} ${WORLD}" width="${WORLD}" height="${WORLD}" role="img" aria-label="A huge board: the hall with wooden ways and stairs wandering out and forking to the seven rooms" focusable="false">${defs}<defs>${craftDefs}</defs>
     <rect width="${WORLD}" height="${WORLD}" rx="90" fill="url(#w-wood)"/>
     <rect width="${WORLD}" height="${WORLD}" rx="90" fill="url(#w-grain)"/>
     <rect x="36" y="36" width="${WORLD - 72}" height="${WORLD - 72}" rx="70" fill="none" stroke="url(#w-brass)" stroke-width="5"/>
@@ -490,7 +563,8 @@
     <g class="world-sprays" aria-hidden="true" pointer-events="none">${sprays}</g>
     ${floorMosaic}
     <g class="world-wreaths" aria-hidden="true" pointer-events="none">${wreaths}</g>
-    <g class="world-ways">${rooms.map(way).join('')}</g>
+    <g class="world-ways">${ways.map(way).join('')}</g>
+    ${landingDiscs}
     <g class="world-room-settings">${rooms.map(roomSetting).join('')}</g>
     <g class="world-fauna" aria-hidden="true" pointer-events="none">${fauna}</g>
     ${hall}
@@ -508,7 +582,7 @@
   const overviewButton = document.getElementById('board-overview');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const camera = { x: C, y: C, scale: 1 };
-  let pawnAt = [C, C + 150], location = 'hall', busy = false, overview = false, frame = 0, flightId = 0;
+  let pawnAt = [...hallSpot], location = 'hall', busy = false, overview = false, frame = 0, flightId = 0;
   const homeScale = () => Math.min(innerWidth, innerHeight) / VIEW;
   // Stations are seen closer than the hall.
   const scaleFor = place => byId(place) ? homeScale() * 1.4 : homeScale();
@@ -644,27 +718,27 @@
       x: mix(from.x, to.x, e), y: mix(from.y, to.y, e), scale: mixScale(from.scale, to.scale, e)
     } }));
   };
-  const walk = (room, reverse) => {
+  // The pawn walks the path; the camera follows a smoothed version of it,
+  // easing in from wherever the view was and settling on the destination.
+  const walk = (path, endCamera, endPawn, targetScale) => {
     const from = { ...camera }, startPawn = [...pawnAt];
-    const endCamera = reverse ? [C, C] : room.at;
-    const cameraCurve = reverse
-      ? [[from.x, from.y], room.curve[2], room.curve[1], endCamera]
-      : [[from.x, from.y], room.curve[1], room.curve[2], endCamera];
-    const endPawn = reverse ? [C, C + 150] : pointAt(room, 1).at;
-    const targetScale = reverse ? homeScale() : homeScale() * 1.4;
     if (reduceMotion.matches) {
       placePawn(endPawn);
       Object.assign(camera, { x: endCamera[0], y: endCamera[1], scale: targetScale });
       applyCamera();
       return Promise.resolve(true);
     }
-    return animate(2400 + room.length * .4, e => {
-      const { at } = pointAt(room, reverse ? 1 - e : e);
-      // Join the hall to the path, and let the camera ease into following it.
-      // The departure begins at the current view, including a dragged/overview view.
+    const follow = e => {
+      let x = 0, y = 0;
+      for (let d = -4; d <= 4; d++) { const { at } = pointAt(path, e + d * .018); x += at[0]; y += at[1]; }
+      return [x / 9, y / 9];
+    };
+    return animate(2400 + path.length * .4, e => {
+      const { at } = pointAt(path, e);
       const departure = blend(e / .2), arrival = blend((e - .8) / .2);
       const position = at.map((v, axis) => mix(mix(startPawn[axis], v, departure), endPawn[axis], arrival));
-      const view = bezier(cameraCurve, e);
+      const track = follow(e), start = [from.x, from.y];
+      const view = track.map((v, axis) => mix(mix(start[axis], v, blend(e / .3)), endCamera[axis], blend((e - .7) / .3)));
       return { pawn: position, view: { x: view[0], y: view[1], scale: mixScale(from.scale, targetScale, e) } };
     });
   };
@@ -672,18 +746,17 @@
   const say = text => { if (status) status.textContent = text; };
   const standAt = place => {
     const room = byId(place);
-    placePawn(room ? pointAt(room, 1).at : [C, C + 150]);
+    placePawn(room ? pointAt(room.path, 1).at : hallSpot);
     location = place;
-    return room ? [room.at[0], room.at[1]] : [C, C];
+    return room ? [room.at[0], room.at[1]] : [...HALL];
   };
   async function travel(place) {
     if (place === location || busy) return;
     busy = true; overview = false; overviewButton?.setAttribute('aria-pressed', 'false');
     const destination = byId(place);
     say(destination ? `Setting off for the ${destination.name}.` : 'Heading back to the hall.');
-    let ok = true;
-    if (byId(location)) ok = await walk(byId(location), true);
-    if (ok && destination) ok = await walk(destination, false);
+    const ok = await walk(journey(location, place), destination ? destination.at : HALL,
+      destination ? pointAt(destination.path, 1).at : hallSpot, destination ? homeScale() * 1.4 : homeScale());
     if (!ok) { busy = false; return; }
     standAt(place);
     say(destination ? `You are at the ${destination.name}. The brass plate enters it.` : 'You are in the hall. Choose a way.');
@@ -706,7 +779,7 @@
     if (location !== 'hall' || busy) return;
     event.preventDefault();
     overview = false; overviewButton?.setAttribute('aria-pressed', 'false');
-    glide({ x: C, y: C, scale: homeScale() }, 700);
+    glide({ x: HALL[0], y: HALL[1], scale: homeScale() }, 700);
   });
   window.addEventListener('pageshow', event => { if (event.persisted) { busy = false; frame++; } });
 
@@ -714,7 +787,7 @@
     if (busy) return;
     overview = !overview;
     overviewButton.setAttribute('aria-pressed', String(overview));
-    const rest = byId(location) ? byId(location).at : [C, C];
+    const rest = byId(location) ? byId(location).at : HALL;
     const target = overview ? { x: C, y: C, scale: wholeScale() } : { x: rest[0], y: rest[1], scale: scaleFor(location) };
     say(overview ? 'The whole board. Choose a station or a way.' : '');
     glide(target, 900);

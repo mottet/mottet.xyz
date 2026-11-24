@@ -31,9 +31,11 @@ const base = (process.env.HOUSE_BASE_URL || 'http://127.0.0.1:8080').replace(/\/
     const viewBox = () => page.evaluate(() => document.getElementById('board').dataset.view.split(' ').map(Number));
     const pawnAt = () => page.evaluate(() => getComputedStyle(document.getElementById('board-pawn')).transform);
 
-    // The camera starts on the hall, showing far less than the whole board.
+    // The camera starts on the off-centre hall, showing far less than the whole board.
     const home = await viewBox();
-    assert.ok(home[2] < 2000 && Math.abs(home[0] + home[2] / 2 - 2000) < 1, 'The view starts zoomed on the centre');
+    const [hallX, hallY] = await page.locator('.world-hall circle').first().evaluate(node => [node.cx.baseVal.value, node.cy.baseVal.value]);
+    assert.ok(home[2] < 2000 && Math.abs(home[0] + home[2] / 2 - hallX) < 1 && Math.abs(home[1] + home[3] / 2 - hallY) < 1, 'The view starts zoomed on the hall');
+    assert.equal(await page.locator('.world-landing').count(), 2, 'Two landings fork the ways');
     assert.equal(await page.locator('.world-sign').count(), 7);
     assert.equal(await page.locator('.world-way').count(), 7);
     assert.equal(await page.locator('.world-station').count(), 7);
@@ -70,7 +72,7 @@ const base = (process.env.HOUSE_BASE_URL || 'http://127.0.0.1:8080').replace(/\/
     await page.waitForTimeout(1200);
     const midway = await viewBox();
     assert.notEqual(await pawnAt(), start, 'The pawn must leave the hall');
-    assert.ok(midway[1] + midway[3] / 2 < 1900, 'The camera follows the pawn up the way');
+    assert.ok(midway[1] + midway[3] / 2 < hallY - 100, 'The camera follows the pawn up the way');
     await page.locator('.world-station.is-here[data-station="garden"]').waitFor({ timeout: 8000 });
     assert.equal(page.url(), base + '/board.html#garden');
     const arrived = await viewBox();
@@ -105,7 +107,7 @@ const base = (process.env.HOUSE_BASE_URL || 'http://127.0.0.1:8080').replace(/\/
     await page.waitForFunction(() => !document.querySelector('.world-station.is-here'));
     await page.waitForTimeout(800);
     const backHome = await viewBox();
-    assert.ok(Math.abs(backHome[0] + backHome[2] / 2 - 2000) < 1 && Math.abs(backHome[3] - home[3]) < 1, 'Back at the hall, at the home zoom');
+    assert.ok(Math.abs(backHome[0] + backHome[2] / 2 - hallX) < 1 && Math.abs(backHome[3] - home[3]) < 1, 'Back at the hall, at the home zoom');
     // The way itself is a link; its bounding-box centre is not on the curve, so click it directly.
     await page.getByRole('link', { name: /Follow the stairs to the Musical Mining/ }).dispatchEvent('click');
     await page.locator('.world-station.is-here[data-station="music"]').waitFor({ timeout: 10000 });

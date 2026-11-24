@@ -2,9 +2,12 @@
 
 `/board.html` is a second home page that lays the house out flat, as a board
 game far larger than the screen. `board.js` draws a 4000-unit world in one SVG
-and uses its viewBox as a camera, which starts zoomed on the hall medallion at
-the centre. Six wooden ways radiate from the hall to stations beyond the
-screen in the whiplash manner: tapered walnut stems with brass edges and a
+and uses its viewBox as a camera, which starts zoomed on the hall medallion, set
+off centre. The layout is deliberately irregular: wooden ways wander out of
+the hall as Catmull-Rom splines through hand-placed bends, two of them fork at
+landings (a stair landing for Musical Mining and Vitrine, a ground-floor plaza
+for Glyphs and the Games room), and the seven stations lie at uneven distances
+in every direction. The ways are drawn in the whiplash manner: tapered walnut stems with brass edges and a
 bronze vein, a thinner vine twining across each, offshoots that hook back and
 end in irises and rose buds, lanceolate leaves, tendril curls, and lamps on
 curved stalks. The stems to the upper rooms carry fanned brass treads, stairs
@@ -27,16 +30,18 @@ updates `board-artwork-manifest.json` and points `board.js` at them. Run
 a printed Arts and Crafts ground in the Morris manner, waving stems with
 leaves and four-petal flowers over paper and linen, inside a frieze border
 with brass inlay rings. Whiplash sprays grow from wrought curls at the hall
-ring into the seven gaps between the stems, with lanceolate leaves, irises and
+ring into the uneven gaps between the ways leaving it, with lanceolate leaves, irises and
 rose buds; a pale vine twines along every stem with leaves and buds, and brass
 lamps on curved stalks glow at its sides. Each station stands in a leaf
 wreath, dragonflies, butterflies and fallen petals drift over the field, and a
-lettered cartouche names the house. Nothing moves at rest; only the pawn and
+lettered cartouche names the house. The fauna is scattered from a fixed seed
+wherever the board is open. Nothing moves at rest; only the pawn and
 the camera animate. The world is painted once at 4000 units and the camera is
 a CSS transform on its wrapper, so journeys composite cached tiles rather than
 repainting the SVG. Signposts at the hall, the ways themselves, and the
-stations are hash links; choosing one walks a brass pawn along the way while
-the camera follows, and the station's plate opens the project. The URL hash
+stations are hash links; choosing one walks a brass pawn back along the
+current route only as far as the fork it shares with the destination, then
+out along the new one, while the camera follows a smoothed track, and the station's plate opens the project. The URL hash
 names the current station so reloads and Back restore it, dragging pans the
 board, and a Whole board button pulls the camera out to see everything. A room
 visited from the board returns to the board. Run `HOUSE_TEST_TOOLS=... npm run
