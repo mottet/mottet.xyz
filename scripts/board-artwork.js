@@ -451,8 +451,83 @@ const scenes = {
 		context.restore();
 		for (let i = 0; i < 14; i++) dab(context, rand, (rand() - .5) * 380, (rand() - .5) * 380, 4 + rand() * 7, '#a9696d', .25, 7);
 		vignette(context, 120, '#120e0a', .6);
+	},
+
+	// The Vitrine cabinet seen through its glass: a walnut case of sixteen
+	// arched velvet niches, some holding the game's vases (tall or short,
+	// amber or jade, round or faceted, a lily or empty), under a lamp glow.
+	vitrine(context, rand) {
+		context.fillStyle = '#2b1d13'; context.fillRect(-SIZE / 2, -SIZE / 2, SIZE, SIZE);
+		wood(context, rand, '#5a3d27', '#7a5638', '#3a271a');
+		const brass = context.createLinearGradient(-170, -170, 170, 170); brass.addColorStop(0, '#f1dc8e'); brass.addColorStop(.5, '#c9a44a'); brass.addColorStop(1, '#8c6a2d');
+		// Case shadow, carcass and brass bead.
+		context.fillStyle = 'rgba(0,0,0,.45)'; context.fillRect(-160, -156, 330, 330);
+		context.fillStyle = '#3a271a'; context.fillRect(-168, -168, 336, 336);
+		context.strokeStyle = brass; context.lineWidth = 4; context.strokeRect(-162, -162, 324, 324);
+		const cell = 76, x0 = -152, y0 = -152;
+		const arch = (x, y) => { context.beginPath(); context.moveTo(x + 6, y + cell - 4); context.lineTo(x + 6, y + 30); context.arc(x + cell / 2, y + 30, cell / 2 - 6, Math.PI, 0); context.lineTo(x + cell - 6, y + cell - 4); context.closePath(); };
+		// Sixteen niches lined in green velvet, a shelf line at each foot.
+		const placed = { 0: 9, 2: 6, 3: 15, 5: 12, 6: 3, 8: 10, 9: 5, 11: 14, 13: 7, 14: 0 };
+		for (let i = 0; i < 16; i++) {
+			const x = x0 + (i % 4) * cell, y = y0 + Math.floor(i / 4) * cell;
+			arch(x, y);
+			const velvet = context.createLinearGradient(x, y, x, y + cell); velvet.addColorStop(0, '#2e4a3c'); velvet.addColorStop(1, '#172820');
+			context.fillStyle = velvet; context.fill();
+			context.save(); context.clip();
+			for (let k = 0; k < 10; k++) dab(context, rand, x + rand() * cell, y + rand() * cell, 4 + rand() * 8, rand() < .5 ? '#365646' : '#1b2e25', .35, 7);
+			const glow = context.createRadialGradient(x + cell / 2, y + 16, 2, x + cell / 2, y + 16, 46); glow.addColorStop(0, 'rgba(243,217,143,.35)'); glow.addColorStop(1, 'rgba(243,217,143,0)');
+			context.fillStyle = glow; context.fillRect(x, y, cell, cell);
+			context.restore();
+			arch(x, y); context.strokeStyle = '#c9ab6a'; context.lineWidth = 2; context.stroke();
+			context.fillStyle = '#4a3220'; context.fillRect(x + 4, y + cell - 6, cell - 8, 5);
+			if (i in placed) paintVase(context, rand, x + cell / 2, y + cell - 6, placed[i]);
+		}
+		// Glass over the case: two long diagonal sheens and a few smudges.
+		context.save(); context.beginPath(); context.rect(-152, -152, 304, 304); context.clip();
+		context.globalAlpha = .12; context.fillStyle = '#fff';
+		context.beginPath(); context.moveTo(-152, 40); context.lineTo(40, -152); context.lineTo(90, -152); context.lineTo(-152, 90); context.fill();
+		context.globalAlpha = .07;
+		context.beginPath(); context.moveTo(-30, 152); context.lineTo(152, -30); context.lineTo(152, -6); context.lineTo(-6, 152); context.fill();
+		context.globalAlpha = 1;
+		for (let i = 0; i < 8; i++) dab(context, rand, (rand() - .5) * 300, (rand() - .5) * 300, 10 + rand() * 18, '#f7f1e1', .05, 9);
+		context.restore();
+		hatch(context, rand, -.6, 11, '#1a110b', .06, .8);
+		vignette(context, 130, '#120c07', .6);
 	}
 };
+
+// A Vitrine vase standing on (x, baseY), painted rather than drawn: amber or
+// jade, tall or short, a globe or a cut prism, and a white lily or none.
+function paintVase(context, rand, x, baseY, piece) {
+	const tall = piece & 1, jade = piece & 2, faceted = piece & 4, lily = piece & 8;
+	const height = tall ? 54 : 34, top = baseY - height;
+	const [light, mid, dark] = jade ? ['#7fbf9f', '#3f7d64', '#10291f'] : ['#f3c77a', '#d99a3e', '#5e3310'];
+	context.save();
+	context.fillStyle = 'rgba(0,0,0,.35)'; context.beginPath(); context.ellipse(x + 2, baseY, 14, 3, 0, 0, TAU); context.fill();
+	const body = context.createLinearGradient(x - 14, 0, x + 14, 0); body.addColorStop(0, light); body.addColorStop(.45, mid); body.addColorStop(1, dark);
+	context.fillStyle = body; context.strokeStyle = dark; context.lineWidth = 1.4;
+	context.beginPath();
+	if (faceted) {
+		context.moveTo(x - 5, top); context.lineTo(x - 5, top + 4); context.lineTo(x - 12, top + 11); context.lineTo(x - 12, baseY);
+		context.lineTo(x + 12, baseY); context.lineTo(x + 12, top + 11); context.lineTo(x + 5, top + 4); context.lineTo(x + 5, top); context.closePath();
+	} else {
+		const r = 14, cy = baseY - r;
+		context.moveTo(x - 4, top); context.lineTo(x - 4, cy - r + 1.5); context.arc(x, cy, r, -Math.PI / 2 - .29, -Math.PI / 2 + .29 + TAU, true);
+		context.lineTo(x + 4, top); context.closePath();
+	}
+	context.fill(); context.stroke();
+	dab(context, rand, x - 6, baseY - height * .45, 3, '#fff', .35, 6);
+	context.fillStyle = '#0d0805'; context.beginPath(); context.ellipse(x, top + 1, faceted ? 5 : 4, 1.4, 0, 0, TAU); context.fill();
+	if (lily) {
+		context.strokeStyle = '#6f8f4f'; context.lineWidth = 1.6; context.beginPath(); context.moveTo(x, top); context.quadraticCurveTo(x - 1, top - 8, x + 1, top - 12); context.stroke();
+		for (let k = 0; k < 6; k++) {
+			const a = k * TAU / 6 + .3;
+			context.fillStyle = '#fbf5e8'; context.beginPath(); context.ellipse(x + 1 + Math.cos(a) * 4, top - 14 + Math.sin(a) * 4, 4.5, 2, a, 0, TAU); context.fill();
+		}
+		context.fillStyle = '#e9c75a'; context.beginPath(); context.arc(x + 1, top - 14, 1.6, 0, TAU); context.fill();
+	}
+	context.restore();
+}
 
 function drawStation(name, canvas, pixels = 1024) {
 	canvas.width = canvas.height = pixels;

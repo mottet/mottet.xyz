@@ -1,6 +1,6 @@
 'use strict';
 
-// Six wooden ways connect the hall to the room stations. Keep the board
+// Seven wooden ways connect the hall to the room stations. Keep the board
 // static between interactions: only the pawn and camera move during a journey.
 (() => {
   const host = document.getElementById('board');
@@ -10,9 +10,10 @@
     { id: 'garden', name: 'Maze garden', href: '/laby.html', icon: 'icon-garden', angle: -90, distance: 1220, floor: 'ground' },
     { id: 'salon', name: 'Games room', href: '/urBoard.html', icon: 'icon-salon', angle: 40, distance: 1280, floor: 'ground' },
     { id: 'studio', name: 'Drawing studio', href: '/drawing.html', icon: 'icon-studio', angle: 140, distance: 1280, floor: 'ground' },
-    { id: 'music', name: 'Musical Mining', href: '/musical-mining/', icon: 'icon-music', angle: -35, distance: 1390, floor: 'first' },
+    { id: 'music', name: 'Musical Mining', href: '/musical-mining/', icon: 'icon-music', angle: -42, distance: 1390, floor: 'first' },
     { id: 'laboratory', name: 'Chemical Rakoon', href: '/chemical-rakoon/', icon: 'icon-laboratory', angle: -145, distance: 1390, floor: 'first' },
-    { id: 'glyphs', name: 'Glyphs', href: '/glyphs.html', icon: 'icon-glyphs', angle: 90, distance: 1220, floor: 'first' }
+    { id: 'glyphs', name: 'Glyphs', href: '/glyphs.html', icon: 'icon-glyphs', angle: 90, distance: 1220, floor: 'first' },
+    { id: 'vitrine', name: 'Vitrine', href: '/vitrine.html', icon: 'icon-vitrine', angle: 0, distance: 1240, floor: 'first' }
   ];
   const rad = a => a * Math.PI / 180;
   const f = n => Number(n.toFixed(1));
@@ -151,8 +152,25 @@
     studio: '/assets/board/studio-76e137667d.webp',
     music: '/assets/board/music-ad118c8d97.webp',
     laboratory: '/assets/board/laboratory-8f2439ab94.webp',
-    glyphs: '/assets/board/glyphs-3350873c72.webp'
+    glyphs: '/assets/board/glyphs-3350873c72.webp',
+    vitrine: '/assets/board/vitrine-a28cdde9a1.webp'
   };
+  // A Vitrine vase in the game's own drawing (see vitrine.js): tall or short,
+  // amber or jade, a globe or a prism, a lily or empty. Base at y 136, 100 wide.
+  function boardVase(piece) {
+    const tall = piece & 1, jade = piece & 2, faceted = piece & 4, lily = piece & 8;
+    const top = 136 - (tall ? 116 : 72), fill = jade ? '#3f7d64' : '#d99a3e', stroke = jade ? '#10291f' : '#5e3310';
+    let body, shade;
+    if (faceted) {
+      body = `M39 ${top + 2}V${top + 8}L26 ${top + 22}V136H74V${top + 22}L61 ${top + 8}V${top + 2}Z`;
+      shade = `<path d="M39 ${top + 8}L26 ${top + 22}V136H38V${top + 22}L45 ${top + 8}Z" fill="#fff" opacity=".35"/><path d="M61 ${top + 8}L74 ${top + 22}V136H62V${top + 22}L55 ${top + 8}Z" fill="#000" opacity=".28"/>`;
+    } else {
+      body = `M43 ${top + 2}V76.8A30 30 0 1 0 57 76.8V${top + 2}Z`;
+      shade = '<path d="M31.4 93.4A23.4 23.4 0 0 0 35 122.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/>';
+    }
+    const flower = lily ? `<path d="M50 ${top + 1}C40 ${top - 1} 30 ${top - 6} 24 ${top - 14}C35 ${top - 12} 45 ${top - 7} 50 ${top + 1}ZM50 ${top + 1}C60 ${top - 1} 70 ${top - 6} 76 ${top - 14}C65 ${top - 12} 55 ${top - 7} 50 ${top + 1}Z" fill="#6f8f4f"/><path d="${[0, 60, 120, 180, 240, 300].map(a => { const r = rad(a + 30), c = Math.cos(r), sn = Math.sin(r), pt = (x, y) => `${f(50 + x * c - y * sn)} ${f(top - 14 + x * sn + y * c)}`; return `M${pt(0, 0)}C${pt(-8, -6)} ${pt(-7, -18)} ${pt(0, -22)}C${pt(7, -18)} ${pt(8, -6)} ${pt(0, 0)}Z`; }).join('')}" fill="#fbf5e8" stroke="#a9696d" stroke-width="1.6"/>` : '';
+    return `<path d="${body}" fill="${fill}" stroke="${stroke}" stroke-width="2"/>${shade}<ellipse cx="50" cy="${top + 2.3}" rx="8" ry="2.6" fill="#0d0805" opacity=".85"/>${flower}`;
+  }
   const crafts = {
     garden: {
       emblem: '<use href="#c-rose" transform="scale(1.35)"/>'
@@ -171,6 +189,9 @@
     },
     glyphs: {
       emblem: '<use href="#c-glyph" transform="scale(1.6)"/>'
+    },
+    vitrine: {
+      emblem: `<g transform="translate(-13 -26) scale(.42)">${boardVase(9)}</g><g transform="translate(-9 -22) scale(.42)">${boardVase(7)}</g>`
     }
   };
 
@@ -367,6 +388,19 @@
         <path d="M-280 300C-250 320-200 318-170 300M250 300c20 16 60 14 80-4" fill="none" stroke="#a9696d" stroke-width="3" stroke-linecap="round"/>
         ${[[-330, -180, 40], [330, -200, -35], [-150, -330, -20], [180, 350, 160], [-340, 60, 100]].map(([x, y, a]) => `<use href="#w-leaf" transform="translate(${x} ${y}) rotate(${a}) scale(.9)"/>`).join('')}
         <use href="#w-bud" transform="translate(300 -150) rotate(-60) scale(.9)"/><use href="#w-bud" transform="translate(-320 20) rotate(70) scale(.9)"/>`;
+    } else if (room.id === 'vitrine') {
+      // A round velvet display: sixteen arched niches in walnut, each with
+      // one of the game's vases, under a brass rim.
+      const niches = [], vases = [];
+      for (let i = 0; i < 16; i++) {
+        const a = rad(i * 22.5 - 90), x = f(Math.cos(a) * 352), y = f(Math.sin(a) * 352);
+        niches.push(`M${f(x - 46)} ${f(y + 64)}V${f(y - 26)}A46 46 0 0 1 ${f(x + 46)} ${f(y - 26)}V${f(y + 64)}Z`);
+        vases.push(`<g transform="translate(${f(x - 34)} ${f(y - 46)}) scale(.68)">${boardVase([0, 9, 6, 15, 3, 12, 5, 10, 1, 14, 7, 8, 2, 13, 4, 11][i])}</g>`);
+      }
+      art = `<circle r="440" fill="url(#w-wood)" stroke="#2a1d14" stroke-width="5"/><circle r="440" fill="url(#w-grain)"/>
+        <circle r="430" fill="none" stroke="url(#w-brass)" stroke-width="4"/><circle r="270" fill="none" stroke="url(#w-brass)" stroke-width="3"/>
+        <path d="${niches.join('')}" fill="#23382d" stroke="#c9ab6a" stroke-width="2.5"/>
+        ${vases.join('')}`;
     } else if (room.id === 'laboratory') {
       // A hexagonal tiled bench: glazed Secession tiles, copper pipework, a
       // shelf of glass, and a molecule drawn over the wall.
@@ -405,7 +439,7 @@
     <path d="M-470 2H-350M350 2H470" fill="none" stroke="#c4ad79" stroke-width="1.8"/>
     <use href="#w-bud" transform="translate(-336 18) rotate(-90) scale(.8)"/><use href="#w-bud" transform="translate(336 18) rotate(90) scale(.8)"/>
     <text class="world-cartouche-title" y="22" text-anchor="middle">Maison Mottet</text>
-    <text class="world-cartouche-sub" y="74" text-anchor="middle">Six rooms about one hall · the house laid flat as a board</text>
+    <text class="world-cartouche-sub" y="74" text-anchor="middle">Seven rooms about one hall · the house laid flat as a board</text>
   </g>`;
 
   const hall = `<g class="world-hall">
@@ -419,11 +453,11 @@
     <text class="world-hall-name" x="${C}" y="${C + 58}" text-anchor="middle">Hall</text>
   </g>`;
 
-  // Whiplash sprays grow from the hall ring into the six gaps between the
+  // Whiplash sprays grow from the hall ring into the seven gaps between the
   // stems, scaled to each gap; alternate ones are mirrored.
   const sprays = rooms.map((room, i) => {
     // Rooms are listed clockwise from the garden except the two upper ones.
-    const order = ['garden', 'music', 'salon', 'glyphs', 'studio', 'laboratory'];
+    const order = ['garden', 'music', 'vitrine', 'salon', 'glyphs', 'studio', 'laboratory'];
     const a = rooms.find(r => r.id === order[i]).angle, b = rooms.find(r => r.id === order[(i + 1) % order.length]).angle;
     const gap = ((b - a) % 360 + 360) % 360;
     const scale = (.62 + gap / 170).toFixed(2);
@@ -433,14 +467,14 @@
   const fauna = [
     ['w-dragonfly', 1120, 1500, 34, 1], ['w-dragonfly', 2960, 2620, -140, .9], ['w-dragonfly', 2250, 760, 112, .85], ['w-dragonfly', 760, 3000, -48, .95],
     ['w-butterfly', 2860, 1250, 20, 1], ['w-butterfly', 1040, 2440, -24, .9], ['w-butterfly', 2600, 3560, 160, .85], ['w-butterfly', 1600, 560, -150, .8],
-    ['w-petal', 1500, 1000, 30, 1.6], ['w-petal', 2560, 1120, -60, 1.4], ['w-petal', 2700, 2900, 120, 1.5], ['w-petal', 1300, 2800, 200, 1.3], ['w-petal', 1420, 3540, 80, 1.5], ['w-petal', 3120, 2040, -110, 1.4], ['w-petal', 880, 1960, 150, 1.4], ['w-petal', 2080, 1500, 10, 1.2]
+    ['w-petal', 1500, 1000, 30, 1.6], ['w-petal', 2560, 1120, -60, 1.4], ['w-petal', 2700, 2900, 120, 1.5], ['w-petal', 1300, 2800, 200, 1.3], ['w-petal', 1420, 3540, 80, 1.5], ['w-petal', 3560, 2700, -110, 1.4], ['w-petal', 880, 1960, 150, 1.4], ['w-petal', 2080, 1500, 10, 1.2]
   ].map(([id, x, y, angle, scale]) => `<use href="#${id}" transform="translate(${x} ${y}) rotate(${angle}) scale(${scale})"/>`).join('');
   const inlay = `<g fill="none"><circle cx="${C}" cy="${C}" r="940" stroke="#b39f72" stroke-width="2" opacity=".55"/><circle cx="${C}" cy="${C}" r="954" stroke="#9c8659" stroke-width="5" stroke-dasharray="0 36" stroke-linecap="round" opacity=".7"/><circle cx="${C}" cy="${C}" r="1330" stroke="#a89a6c" stroke-width="1.5" stroke-dasharray="3 18" opacity=".6"/><circle cx="${C}" cy="${C}" r="1700" stroke="#b39f72" stroke-width="1.5" opacity=".35"/></g>`;
 
   const corners = [[210, 210, -45], [3790, 210, 45], [3790, 3790, 135], [210, 3790, 225]]
     .map(([x, y, angle]) => `<use href="#w-sprig" transform="translate(${x} ${y}) rotate(${angle}) scale(2.5)"/>`).join('');
 
-  host.innerHTML = `<div class="world" id="board-world"><svg viewBox="0 0 ${WORLD} ${WORLD}" width="${WORLD}" height="${WORLD}" role="img" aria-label="A huge board: the hall at the centre with wooden ways and stairs leading out to the six rooms" focusable="false">${defs}<defs>${craftDefs}</defs>
+  host.innerHTML = `<div class="world" id="board-world"><svg viewBox="0 0 ${WORLD} ${WORLD}" width="${WORLD}" height="${WORLD}" role="img" aria-label="A huge board: the hall at the centre with wooden ways and stairs leading out to the seven rooms" focusable="false">${defs}<defs>${craftDefs}</defs>
     <rect width="${WORLD}" height="${WORLD}" rx="90" fill="url(#w-wood)"/>
     <rect width="${WORLD}" height="${WORLD}" rx="90" fill="url(#w-grain)"/>
     <rect x="36" y="36" width="${WORLD - 72}" height="${WORLD - 72}" rx="70" fill="none" stroke="url(#w-brass)" stroke-width="5"/>

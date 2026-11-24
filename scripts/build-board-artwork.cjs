@@ -1,6 +1,6 @@
 'use strict';
 
-// Paints the six station interiors of /board.html with scripts/board-artwork.js
+// Paints the seven station interiors of /board.html with scripts/board-artwork.js
 // in headless Chromium, encodes them as WebP there, writes content-hashed files
 // to public/assets/board, and points board.js at them. Run with Playwright in
 // HOUSE_TEST_TOOLS or UR_BUILD_TOOLS (a node_modules directory), or local.

@@ -14,7 +14,8 @@ the hall, themed surroundings for its station (a parterre with box hedge,
 gravel walks and rose beds; a fringed tapestry carpet set with Ur rosettes and
 counters; a round drawing table with a carved rim, pencils, palette and
 compass; a night dial ringed by staves and a curving keyboard; a hexagonal
-bench of glazed tiles with copper pipework and glass), and a painted interior
+bench of glazed tiles with copper pipework and glass; a walnut ring of
+sixteen arched velvet niches holding the Vitrine vases), and a painted interior
 inside the station disc. The interiors are textured bitmaps: `board-
 artwork.js` paints each 408-unit scene on a canvas with a seeded random
 source, gouache dabs, paper fibres, wood grain, woodcut hatching and film
@@ -26,7 +27,7 @@ updates `board-artwork-manifest.json` and points `board.js` at them. Run
 a printed Arts and Crafts ground in the Morris manner, waving stems with
 leaves and four-petal flowers over paper and linen, inside a frieze border
 with brass inlay rings. Whiplash sprays grow from wrought curls at the hall
-ring into the six gaps between the stems, with lanceolate leaves, irises and
+ring into the seven gaps between the stems, with lanceolate leaves, irises and
 rose buds; a pale vine twines along every stem with leaves and buds, and brass
 lamps on curved stalks glow at its sides. Each station stands in a leaf
 wreath, dragonflies, butterflies and fallen petals drift over the field, and a

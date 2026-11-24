@@ -34,10 +34,10 @@ const base = (process.env.HOUSE_BASE_URL || 'http://127.0.0.1:8080').replace(/\/
     // The camera starts on the hall, showing far less than the whole board.
     const home = await viewBox();
     assert.ok(home[2] < 2000 && Math.abs(home[0] + home[2] / 2 - 2000) < 1, 'The view starts zoomed on the centre');
-    assert.equal(await page.locator('.world-sign').count(), 6);
-    assert.equal(await page.locator('.world-way').count(), 6);
-    assert.equal(await page.locator('.world-station').count(), 6);
-    assert.equal(await page.locator('.world-enter').count(), 6);
+    assert.equal(await page.locator('.world-sign').count(), 7);
+    assert.equal(await page.locator('.world-way').count(), 7);
+    assert.equal(await page.locator('.world-station').count(), 7);
+    assert.equal(await page.locator('.world-enter').count(), 7);
     assert.ok(await page.locator('#board-world > svg *').count() < 1100, 'The artwork stays within a modest SVG element budget');
     assert.equal(await page.evaluate(() => document.getAnimations().filter(a => a.effect.getTiming().iterations === Infinity).length), 0, 'The resting board has no continuous animations');
 
@@ -175,7 +175,7 @@ const base = (process.env.HOUSE_BASE_URL || 'http://127.0.0.1:8080').replace(/\/
     await calm.close();
 
     assert.deepEqual(errors, []);
-    console.log('PASS zoomed start, six ways and stations, smooth camera with rounded clocks, title navigation without input locks, board return route, stair journey, dragging, overview, floor plan, direct-visit house return, reduced motion, phone, and no JavaScript errors');
+    console.log('PASS zoomed start, seven ways and stations, smooth camera with rounded clocks, title navigation without input locks, board return route, stair journey, dragging, overview, floor plan, direct-visit house return, reduced motion, phone, and no JavaScript errors');
   } finally {
     await browser.close();
   }
