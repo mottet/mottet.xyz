@@ -516,6 +516,29 @@ async function browser() {
     await page.click('a[href="#care"]'); await page.waitForSelector('#view-care');
     await page.click('[data-action=toggle-appointment]');
     await page.waitForSelector('#view-care .what.done');
+    // A past appointment is folded away until asked for.
+    await page.click('[data-action=add-appointment]'); await page.waitForSelector('dialog[open]');
+    await page.fill('dialog input[name=title]', 'Maternity check');
+    await page.fill('dialog input[name=at]', await page.evaluate(() => { const d = new Date(Date.now() - 2 * 86400000), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T09:30`; }));
+    await page.click('dialog button[type=submit]');
+    await page.waitForSelector('[data-action=toggle-past]');
+    assert.equal(await page.locator('.appts-past').count(), 0, 'past appointments are hidden at first');
+    assert.doesNotMatch(await page.locator('#view-care').textContent(), /Maternity check/);
+    await page.click('[data-action=toggle-past]');
+    assert.match(await page.locator('.appts-past').textContent(), /Maternity check/);
+    assert.match(await page.locator('.appts-coming').textContent(), /Pediatrician/, 'the coming one stays under Coming');
+    // Vitamin D is a calendar: today's box is ticked from Today, and a tap on it shows the dose to take back.
+    const vitToday = page.locator('.med[aria-label="Vitamin D"] .cal-day.is-today');
+    if (await page.locator('.med[aria-label="Vitamin D"] .cal-day.is-today.given').count()) {
+      await vitToday.click(); await page.waitForSelector('dialog[open] [data-untick]');
+      await page.click('dialog[open] [data-untick]');
+      await page.waitForSelector('.med[aria-label="Vitamin D"] .cal-day.is-today:not(.given)');
+    }
+    await vitToday.click();
+    await page.waitForSelector('.med[aria-label="Vitamin D"] .cal-day.is-today.given');
+    assert.equal(await page.locator('.med .cal-day.given').count() >= 1, true);
+    const calFit = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    assert.ok(calFit, 'the calendar fits the phone');
 
     // Night mode is remembered; reduced motion slows the clock without breaking it.
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'day');

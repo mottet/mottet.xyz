@@ -299,3 +299,20 @@ dialog .actions .btn-danger { margin-right: auto; }
 .thumb-btn { position: absolute; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(20, 24, 18, .72); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
 .thumb-btn.remove { top: 6px; right: 6px; }
 .thumb-btn.earlier { bottom: 6px; left: 6px; }
+
+/* Care: a month calendar per vitamin or medicine, a check on each day it was given. */
+.month-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; font-family: Federo, serif; font-size: 20px; color: var(--bark); }
+.month-nav .btn { min-width: var(--tap); padding: 0; }
+.month-nav .btn:disabled { opacity: .35; cursor: default; }
+.med h3 { color: var(--ink); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+.cal-dow { text-align: center; font-size: 14px; color: var(--ink-3); font-family: Federo, serif; }
+.cal-day { aspect-ratio: 1; min-height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink-2); padding: 0; cursor: pointer; font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
+.cal-day.blank { border: 0; }
+.cal-day .n { font-size: 15px; line-height: 1; }
+.cal-day .icon { width: 20px; height: 20px; stroke-width: 2.6; margin-top: 1px; }
+.cal-day.given { background: var(--moss); border-color: var(--moss); color: var(--card); }
+.cal-day.is-today { border: 2px solid var(--bark); }
+.cal-day.given.is-today { box-shadow: 0 0 0 2px var(--card) inset; }
+.cal-day:disabled { opacity: .35; cursor: default; }
+.cal-day .times { font-size: 15px; font-weight: 600; line-height: 20px; margin-top: 1px; }

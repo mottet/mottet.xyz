@@ -406,13 +406,71 @@
       : `${A.nest()}<p class="empty">The first page is still blank.</p>`}`;
   }
 
+  // Care: appointments split into today, coming and past (past folded away);
+  // each vitamin or medicine is a month calendar with a check on the days it was given.
+  const careKey = c => (c.name || '').trim().toLowerCase();
+  const medicines = () => {
+    const out = new Map([['vitamin d', { key: 'vitamin d', name: 'Vitamin D', kind: 'vitamin', last: null }]]);
+    for (const c of cares().slice().reverse()) { const k = careKey(c); if (!k) continue; out.set(k, { key: k, name: c.name.trim(), kind: c.kind, last: c }); }
+    return [...out.values()];
+  };
+  const monthOf = d => { d = new Date(d); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); return monthOf(new Date(y, m - 1 + n, 1)); };
+  function apptItem(a) {
+    return `<li><button class="btn btn-ghost" type="button" data-action="toggle-appointment" data-id="${a.id}" aria-pressed="${Boolean(a.done)}" aria-label="${a.done ? 'Not done' : 'Done'}: ${esc(a.title)}" style="min-width:var(--tap);padding:0">${A.icon(a.done ? 'check' : 'calendar')}</button><button class="rowbtn" type="button" data-action="edit-appointment" data-id="${a.id}"><span class="what ${a.done ? 'done' : ''}">${esc(a.title)}<small>${a.at ? (localDay(a.at) === today() ? fmtTime(a.at) : fmtDateTime(a.at)) : 'no date yet'}${a.place ? ` · ${esc(a.place)}` : ''}${a.note ? ` · ${esc(a.note)}` : ''}</small></span></button></li>`;
+  }
+  const apptList = (list, cls) => `<ul class="list card wrap appts ${cls}" style="padding:4px 16px">${list.map(apptItem).join('')}</ul>`;
+  function calendar(med, ym) {
+    const [y, m] = ym.split('-').map(Number), first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate();
+    const lead = (first.getDay() + 6) % 7, now = today(), born = localDay(facts().born);
+    const byDay = groupByDay(cares().filter(c => careKey(c) === med.key), 'at');
+    const given = [...byDay.keys()].filter(d => d.startsWith(ym)).length;
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span class="cal-day blank" aria-hidden="true"></span>');
+    for (let d = 1; d <= days; d++) {
+      const day = `${ym}-${pad(d)}`, doses = byDay.get(day) || [], future = day > now, before = day < born;
+      const label = `${fmtDay(day)}: ${doses.length ? `given${doses.length > 1 ? ` ${doses.length} times` : ''} at ${doses.map(c => fmtTime(c.at)).reverse().join(', ')}` : 'not given'}`;
+      cells.push(`<button class="cal-day${doses.length ? ' given' : ''}${day === now ? ' is-today' : ''}" type="button" data-action="care-day" data-key="${esc(med.key)}" data-day="${day}" aria-label="${esc(label)}" ${future || before ? 'disabled' : ''}><span class="n">${d}</span>${doses.length > 1 ? `<b class="times">×${doses.length}</b>` : doses.length ? A.icon('check') : ''}</button>`);
+    }
+    return `<section class="card med" aria-label="${esc(med.name)}"><div class="card-head"><h3>${A.icon(med.kind === 'vitamin' ? 'drop' : 'pill', 'inline')} ${esc(med.name)}</h3><small class="note">${given} day${given === 1 ? '' : 's'} this month</small></div>
+      <div class="cal" role="group"><span class="cal-dow" aria-hidden="true">M</span><span class="cal-dow" aria-hidden="true">T</span><span class="cal-dow" aria-hidden="true">W</span><span class="cal-dow" aria-hidden="true">T</span><span class="cal-dow" aria-hidden="true">F</span><span class="cal-dow" aria-hidden="true">S</span><span class="cal-dow" aria-hidden="true">S</span>${cells.join('')}</div></section>`;
+  }
   function careView() {
-    const list = cares(), groups = groupByDay(list, 'at'), appts = appointments();
-    const upcoming = appts.filter(a => !a.done), done = appts.filter(a => a.done);
+    const appts = appointments(), now = today();
+    const dated = a => a.at ? localDay(a.at) : null;
+    const todays = appts.filter(a => dated(a) === now);
+    const coming = appts.filter(a => !a.at || dated(a) > now);
+    const past = appts.filter(a => a.at && dated(a) < now).reverse();
+    const ym = state.careMonth || monthOf(Date.now()), thisMonth = monthOf(Date.now()), bornMonth = monthOf(facts().born);
+    const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(`${ym}-01T12:00:00`));
     return `<h2>Appointments</h2><div class="row"><button class="btn" type="button" data-action="add-appointment">${A.icon('calendar')}Add an appointment</button></div>
-      ${appts.length ? `<ul class="list card wrap" style="padding:4px 16px">${upcoming.concat(done).map(a => `<li><button class="btn btn-ghost" type="button" data-action="toggle-appointment" data-id="${a.id}" aria-pressed="${a.done}" aria-label="${a.done ? 'Not done' : 'Done'}: ${esc(a.title)}" style="min-width:var(--tap);padding:0">${A.icon(a.done ? 'check' : 'calendar')}</button><button class="rowbtn" type="button" data-action="edit-appointment" data-id="${a.id}"><span class="what ${a.done ? 'done' : ''}">${esc(a.title)}<small>${a.at ? fmtDateTime(a.at) : 'no date'}${a.place ? ` · ${esc(a.place)}` : ''}${a.note ? ` · ${esc(a.note)}` : ''}</small></span></button></li>`).join('')}</ul>` : '<p class="empty">None planned.</p>'}
-      <h2>Vitamins and medicine</h2><div class="row"><button class="btn" type="button" data-action="add-care">${A.icon('pill')}Log a dose</button></div>
-      ${groups.size ? [...groups].map(([day, items]) => `<div class="day-head"><span>${fmtDay(day)}</span></div><ul class="list card wrap" style="padding:4px 16px">${items.map(c => `<li><button class="rowbtn" type="button" data-action="edit-care" data-id="${c.id}">${A.icon(c.kind === 'vitamin' ? 'drop' : 'pill')}<span class="when">${fmtTime(c.at)}</span><span class="what">${esc(c.name)}${c.dose || c.note ? `<small>${esc([c.dose, c.note].filter(Boolean).join(' · '))}</small>` : ''}</span></button></li>`).join('')}</ul>`).join('') : `${A.nest()}<p class="empty">No dose logged yet.</p>`}`;
+      <div class="day-head"><span>Today</span></div>${todays.length ? apptList(todays, 'appts-today') : '<p class="empty">Nothing today.</p>'}
+      <div class="day-head"><span>Coming</span></div>${coming.length ? apptList(coming, 'appts-coming') : '<p class="empty">None planned.</p>'}
+      ${past.length ? `<div class="row"><button class="btn btn-ghost" type="button" data-action="toggle-past" aria-expanded="${Boolean(state.showPast)}">${state.showPast ? 'Hide' : 'Show'} past appointments (${past.length})</button></div>${state.showPast ? `<div class="day-head"><span>Past</span></div>${apptList(past, 'appts-past')}` : ''}` : ''}
+      <h2>Vitamins and medicine</h2><p class="note">Tap a day to tick it; tap a ticked day to see or change it.</p>
+      <div class="month-nav"><button class="btn btn-ghost" type="button" data-action="care-month" data-dir="-1" aria-label="Previous month" ${ym <= bornMonth ? 'disabled' : ''}>${A.icon('back')}</button><b>${monthName}</b><button class="btn btn-ghost" type="button" data-action="care-month" data-dir="1" aria-label="Next month" ${ym >= thisMonth ? 'disabled' : ''}><span style="transform:scaleX(-1);display:flex">${A.icon('back')}</span></button></div>
+      ${medicines().filter(med => med.key === 'vitamin d' || cares().some(c => careKey(c) === med.key && (monthOf(c.at) === ym || Date.now() - new Date(c.at) < 14 * 86400000))).map(med => calendar(med, ym)).join('')}
+      <div class="row"><button class="btn" type="button" data-action="add-care">${A.icon('pill')}Another vitamin or medicine</button></div><p class="note" style="margin-top:8px">A new one gets its own calendar from its first dose; one not given for two weeks folds away.</p>`;
+  }
+  // A day on a medicine's calendar: unticked logs a dose at once, ticked shows that day's doses.
+  function careDay(key, day) {
+    const med = medicines().find(m => m.key === key); if (!med) return;
+    const doses = cares().filter(c => careKey(c) === key && localDay(c.at) === day).reverse();
+    const last = med.last, usual = last ? `${pad(new Date(last.at).getHours())}:${pad(new Date(last.at).getMinutes())}` : '10:00';
+    const base = { type: 'care', kind: med.kind, name: med.name, dose: last ? last.dose || '' : '', note: '' };
+    const atOn = time => new Date(`${day}T${time}`).toISOString();
+    if (!doses.length) return save({ ...base, at: day === today() ? new Date().toISOString() : atOn(usual) });
+    const dlg = dialog({
+      title: `${med.name}, ${fmtDay(day)}`, submit: 'Add another dose',
+      body: `<ul class="list wrap">${doses.map(c => `<li><button class="rowbtn" type="button" data-edit="${c.id}">${A.icon('check')}<span class="when">${fmtTime(c.at)}</span><span class="what">${esc(c.dose || med.name)}${c.note ? `<small>${esc(c.note)}</small>` : ''}</span></button><button class="btn btn-ghost" type="button" data-untick="${c.id}" aria-label="Delete the dose at ${fmtTime(c.at)}" style="min-width:var(--tap);padding:0">${A.icon('trash')}</button></li>`).join('')}</ul>
+        ${field('Another dose at', 'time', 'time', day === today() ? `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}` : usual, 'required')}`,
+      onSubmit: d => save({ ...base, at: atOn(d.time) }),
+    });
+    dlg.addEventListener('click', async e => {
+      const ed = e.target.closest('[data-edit]'), un = e.target.closest('[data-untick]');
+      if (ed) { dlg.close(); careDialog(state.records.get(ed.dataset.edit)); }
+      if (un) { try { await save({ id: un.dataset.untick, deleted: true }); dlg.close(); } catch { /* the toast said why */ } }
+    });
   }
 
   function newsView() {
@@ -469,9 +527,9 @@
   }
   function careDialog(rec) {
     const isNew = !rec;
-    rec = rec || { kind: 'vitamin', name: 'Vitamin D', dose: '', at: new Date().toISOString(), note: '' };
+    rec = rec || { kind: 'medicine', name: '', dose: '', at: new Date().toISOString(), note: '' };
     dialog({
-      title: isNew ? 'A dose' : 'This dose', remove: isNew ? null : 'Delete this dose',
+      title: isNew ? 'A first dose' : 'This dose', remove: isNew ? null : 'Delete this dose',
       body: `${select('What', 'kind', [['vitamin', 'Vitamin'], ['medicine', 'Medicine']], rec.kind)}${field('Name', 'name', 'text', rec.name, 'required')}<div class="fields-2">${field('Dose', 'dose', 'text', rec.dose, 'placeholder="2 drops"')}${field('When', 'at', 'datetime-local', toInput(rec.at), 'required')}</div>${area('Note', 'note', rec.note, 'rows="2"')}`,
       onSubmit: d => save({ ...rec, type: 'care', kind: d.kind, name: d.name.trim(), dose: d.dose.trim(), at: fromInput(d.at), note: d.note.trim() }),
       onRemove: () => save({ id: rec.id, deleted: true }),
@@ -587,6 +645,9 @@
     vitamin() { const v = vitaminToday(); return v ? save({ id: v.id, deleted: true }) : save({ type: 'care', kind: 'vitamin', name: 'Vitamin D', dose: '', at: new Date().toISOString(), note: '' }); },
     'add-care': () => careDialog(null),
     'edit-care': b => careDialog(state.records.get(b.dataset.id)),
+    'care-day': b => careDay(b.dataset.key, b.dataset.day),
+    'care-month': b => { state.careMonth = shiftMonth(state.careMonth || monthOf(Date.now()), Number(b.dataset.dir)); render(); },
+    'toggle-past': () => { state.showPast = !state.showPast; render(); },
     'add-appointment': () => appointmentDialog(null),
     'edit-appointment': b => appointmentDialog(state.records.get(b.dataset.id)),
     'toggle-appointment': b => { const a = state.records.get(b.dataset.id); if (a) save({ ...a, done: !a.done }); },
