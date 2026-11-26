@@ -1,6 +1,8 @@
 import Toybox.Lang;
 import Toybox.WatchUi;
 
+const OPPONENTS = [Rez.Strings.Friend, Rez.Strings.HouseGentle, Rez.Strings.HouseSharp];
+
 class VitrineDelegate extends WatchUi.BehaviorDelegate {
     private var _view as VitrineView;
 
@@ -52,6 +54,8 @@ class VitrineDelegate extends WatchUi.BehaviorDelegate {
     function onMenu() as Boolean {
         var menu = new WatchUi.Menu2({ :title => WatchUi.loadResource(Rez.Strings.AppName) as String });
         menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.NewGame) as String, null, :newGame, {}));
+        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.Opponent) as String,
+            WatchUi.loadResource(OPPONENTS[_view.opponent]) as String, :opponent, {}));
         menu.addItem(new WatchUi.ToggleMenuItem(WatchUi.loadResource(Rez.Strings.Squares) as String,
             WatchUi.loadResource(Rez.Strings.SquaresHint) as String, :squares, _view.squaresNext, {}));
         menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.ResetScore) as String,
@@ -75,11 +79,36 @@ class VitrineMenuDelegate extends WatchUi.Menu2InputDelegate {
             _view.setSquares((item as WatchUi.ToggleMenuItem).isEnabled());
             return;
         }
+        if (id == :opponent) {
+            var menu = new WatchUi.Menu2({ :title => WatchUi.loadResource(Rez.Strings.Opponent) as String });
+            for (var i = 0; i < OPPONENTS.size(); i++) {
+                menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(OPPONENTS[i]) as String,
+                    i == _view.opponent ? WatchUi.loadResource(Rez.Strings.Current) as String : null, i, {}));
+            }
+            WatchUi.pushView(menu, new OpponentMenuDelegate(_view), WatchUi.SLIDE_LEFT);
+            return;
+        }
         if (id == :newGame) {
             _view.newGame();
         } else if (id == :resetScore) {
             _view.resetScore();
         }
         WatchUi.popView(WatchUi.SLIDE_DOWN);
+    }
+}
+
+// Choosing the opponent starts a new game with the score at nothing.
+class OpponentMenuDelegate extends WatchUi.Menu2InputDelegate {
+    private var _view as VitrineView;
+
+    function initialize(view as VitrineView) {
+        Menu2InputDelegate.initialize();
+        _view = view;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        _view.setOpponent(item.getId() as Number);
     }
 }

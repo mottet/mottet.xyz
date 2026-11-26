@@ -1,4 +1,5 @@
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.Test;
 
 function boardOf(cells as Dictionary<Number, Number>) as Array<Number> {
@@ -106,5 +107,92 @@ function testSaveLoad(logger as Logger) as Boolean {
     Test.assertEqual(h.last, 4);
     Test.assert(Game.load(null) == null);
     Test.assert(Game.load([1, 2, 3]) == null);
+    return true;
+}
+
+// Endgames solved by the site's own search (public/vitrine-rules.js): the
+// board, the vase in hand, the shelf, the square rule, and the value for the
+// side about to set the vase.
+const SOLVED = [
+    [[-1, 14, 3, 2, 1, 6, -1, 9, 7, -1, 5, -1, -1, 13, -1, -1], 0, 0x9d10, false, 0],
+    [[-1, -1, -1, 2, 12, 4, 9, 14, -1, 5, 1, -1, 10, 7, 15, -1], 8, 0x2849, false, -1],
+    [[6, 15, -1, 3, -1, 5, 7, 11, -1, -1, 12, -1, -1, -1, 10, 8], 4, 0x6207, false, -1],
+    [[-1, 13, -1, 6, -1, 10, -1, 9, 8, 0, -1, 7, 5, -1, 11, -1], 15, 0x501e, false, 0],
+    [[-1, 7, -1, 15, -1, 12, -1, 14, 0, 2, -1, -1, 11, 3, 6, 8], 4, 0x2622, false, 1],
+    [[-1, -1, 15, -1, -1, 11, 3, -1, 8, 6, 4, 1, 10, -1, 14, 13], 5, 0x1285, false, 1]
+];
+
+(:test)
+function testWouldWin(logger as Logger) as Boolean {
+    // wouldWin agrees with winsAt on every empty niche of every solved board.
+    for (var i = 0; i < SOLVED.size(); i++) {
+        var b = (SOLVED[i][0] as Array<Number>).slice(0, null);
+        for (var cell = 0; cell < 16; cell++) {
+            if (b[cell] != Rules.EMPTY) { continue; }
+            for (var p = 0; p < 16; p++) {
+                b[cell] = p;
+                var slow = Rules.winsAt(b, cell, true)[0] != 0;
+                b[cell] = Rules.EMPTY;
+                Test.assertEqual(Rules.wouldWin(b, cell, p, true), slow);
+            }
+        }
+        // threats() tells the same as trying every niche.
+        for (var sq = 0; sq < 2; sq++) {
+            var threat = Rules.threats(b, sq == 1);
+            for (var p = 0; p < 16; p++) {
+                Test.assertEqual(Rules.meets(threat, p), Rules.canWin(b, p, sq == 1));
+            }
+        }
+    }
+    return true;
+}
+
+(:test)
+function testSolverMatchesTheSite(logger as Logger) as Boolean {
+    for (var i = 0; i < SOLVED.size(); i++) {
+        var c = SOLVED[i];
+        var board = c[0] as Array<Number>;
+        var s = new Solver(board, c[1] as Number, c[2] as Number, c[3] as Boolean);
+        var t0 = System.getTimer();
+        var steps = 1;
+        while (!s.step(System.getTimer() + 40)) { steps++; }
+        logger.debug("case " + i + ": value " + s.value + " in " + s.nodes + " nodes, " + steps + " steps, " + (System.getTimer() - t0) + " ms");
+        Test.assertEqual(s.value, c[4]);
+        // The move it found is real: an empty niche, and a vase off the shelf.
+        Test.assertEqual(board[s.bestCell], Rules.EMPTY);
+        Test.assert(((c[2] as Number) & (1 << s.bestGive)) != 0);
+        // And it keeps the value: after it, the other side cannot do better.
+        var b = board.slice(0, null);
+        b[s.bestCell] = c[1] as Number;
+        var rest = (c[2] as Number) & ~(1 << s.bestGive);
+        if (Rules.canWin(b, s.bestGive, false)) {
+            Test.assertEqual(s.value, -1);
+        } else if (rest != 0) {
+            var t = new Solver(b, s.bestGive, rest, c[3] as Boolean);
+            while (!t.step(System.getTimer() + 40)) {}
+            Test.assertEqual(-t.value, s.value);
+        }
+    }
+    return true;
+}
+
+(:test)
+function testHouseTakesWinsAndHandsNoneOver(logger as Logger) as Boolean {
+    var g = new Game(false, 0);
+    var plays = [[1, 0], [3, 1], [5, 2]];        // three tall vases on the top row
+    for (var i = 0; i < plays.size(); i++) {
+        g.give(plays[i][0]);
+        g.place(plays[i][1]);
+    }
+    // Every tall vase left would win in niche 3: the sharp house gives a short one.
+    for (var k = 0; k < 20; k++) {
+        var piece = House.chooseGive(g, House.SHARP);
+        Test.assertEqual(piece & 1, 0);
+    }
+    // Handed a tall vase, it sets it in niche 3 and wins.
+    g.give(7);
+    var move = new HouseMove(g, House.SHARP);
+    while (!move.step()) {}
+    Test.assertEqual(move.cell, 3);
     return true;
 }

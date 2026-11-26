@@ -1,7 +1,8 @@
 # Vitrine on the watch
 
 The site's Vitrine (`/vitrine.html`) as a Connect IQ app for the Garmin Venu 2:
-two players pass one watch, with no phone and no network. The rules are
+two players pass one watch, or one plays the house, with no phone and no
+network. The rules are
 `source/Rules.mc`, a port of `../public/vitrine-rules.js`: sixteen vases (tall
 or short, amber or jade, round or faceted, a lily or empty), a four-by-four
 cabinet. You set the vase the other player chose for you, then choose one from
@@ -27,11 +28,40 @@ two-by-two squares can count too.
   shares. Tap for a new game: the other player chooses first, and the score
   is kept.
 - **The menu** (tap the three brass bars on the left edge, or hold the
-  bottom button): a new game, squares win (two small
+  bottom button): a new game, the opponent (two players, the gentle house or
+  the sharp house; choosing one starts a new game and clears the score), squares win (two small
   squares under the title when it is on; it takes effect at once before the
   first move, otherwise from the next game), and resetting the score.
 
-The game, the score, the square rule and who starts are kept in
+## The house
+
+The house is always the second side, in rose; it waits a moment before each
+move and lights the niche it sets. Its play (`source/House.mc`) follows
+`../public/vitrine-rules.js`:
+
+- **Gentle:** it misses a win one time in four, and about one time in three
+  it hands over any vase, even one you can win with.
+- **Sharp:** it always takes a win and never hands one over while a safe vase
+  remains. Otherwise it sets its vase where the most safe vases stay on the
+  shelf. Once seven niches or fewer are left it searches to the end of the
+  game. The site waits for eight, but the watch is far slower.
+
+The search is a negamax with alpha-beta cut-offs (a game only ends in a
+win, a draw or a loss, so one good-enough answer settles a position). It
+keeps its own stack instead of recursing, so it can stop after any position
+and carry on at the next timer tick. The watch's watchdog stops any callback
+that runs too many instructions: in the simulator that was about 260
+positions, so a step searches at most 80. Of thirty endgames measured with
+seven niches left, the worst took about 6,000 positions. A search still
+running after six seconds gives way to the safe-vase play. To tell whether
+a vase wins anywhere, `Rules.threats()` sums up a board in two trait masks,
+so each vase is checked in two operations instead of trying every niche.
+
+The tests check the solver against endgames solved by the site's own search
+(`SOLVED` in `source/Tests.mc`). They also check that the move it picks
+keeps its value.
+
+The game, the score, the opponent, the square rule and who starts are kept in
 `Application.Storage`, so leaving the app keeps the game.
 
 ## Building and installing

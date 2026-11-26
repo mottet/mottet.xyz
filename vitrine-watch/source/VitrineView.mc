@@ -1,13 +1,15 @@
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// Two players pass the watch. Two screens, a swipe apart: the cabinet, where
-// the vase in hand is set, and the shelf, where the next one is chosen. The
-// watch turns to the one the move needs. A tap picks, a second tap (or the
-// top button) confirms, the back button lets go of the pick.
+// Two players pass the watch, or one plays the house (always the second
+// side). Two screens, a swipe apart: the cabinet, where the vase in hand is
+// set, and the shelf, where the next one is chosen. The watch turns to the
+// one the move needs. A tap picks, a second tap on the pick (or the top
+// button) confirms, a tap elsewhere or the back button lets go of it.
 class VitrineView extends WatchUi.View {
     // The 4 x 4 grid: 68 px niches inside the round 416 px screen.
     const CELL = 68;
@@ -34,6 +36,15 @@ class VitrineView extends WatchUi.View {
     var score as Array<Number> = [0, 0];
     var first as Number = 0;
     var squaresNext as Boolean = false;
+    var opponent as Number = 0;          // 0 a friend, else House.GENTLE or House.SHARP
+
+    // The house's turn: its thinking, the vase it plans to hand over, the
+    // niche it just set (lit for a moment), and when it may act next.
+    private var _house as HouseMove?;
+    private var _planned as Number = Rules.NONE;
+    private var _shown as Number = Rules.NONE;
+    private var _houseAt as Number = 0;
+    private var _houseTimer as Timer.Timer?;
 
     private var _vases as Array<WatchUi.BitmapResource> = [] as Array<WatchUi.BitmapResource>;
     private var _timer as Timer.Timer?;
@@ -48,6 +59,8 @@ class VitrineView extends WatchUi.View {
         if (f instanceof Number) { first = f; }
         var q = Application.Storage.getValue("squares");
         if (q instanceof Boolean) { squaresNext = q; }
+        var o = Application.Storage.getValue("opponent");
+        if (o instanceof Number) { opponent = o; }
         game = g != null ? g : new Game(squaresNext, first);
         screen = game.phase == Rules.GIVE ? SHELF : CABINET;
     }
@@ -65,8 +78,13 @@ class VitrineView extends WatchUi.View {
         }
     }
 
+    function onShow() as Void {
+        startHouse();
+    }
+
     function onHide() as Void {
         stopTimer();
+        stopHouse();
         save();
     }
 
@@ -75,6 +93,7 @@ class VitrineView extends WatchUi.View {
         Application.Storage.setValue("score", score);
         Application.Storage.setValue("first", first);
         Application.Storage.setValue("squares", squaresNext);
+        Application.Storage.setValue("opponent", opponent);
     }
 
     // ------------------------------------------------------------ playing
@@ -85,6 +104,7 @@ class VitrineView extends WatchUi.View {
             newGame();
             return true;
         }
+        if (houseTurn()) { return false; }
         var slot = slotAt(x, y);
         if (screen != (game.phase == Rules.PLACE ? CABINET : SHELF)) {
             show(game.phase == Rules.PLACE ? CABINET : SHELF);
@@ -104,7 +124,7 @@ class VitrineView extends WatchUi.View {
     // The top button, or a second tap on the pick.
     function confirm() as Boolean {
         if (game.phase == Rules.OVER) { newGame(); return true; }
-        if (choice == Rules.NONE) { return false; }
+        if (choice == Rules.NONE || houseTurn()) { return false; }
         var pick = choice;
         choice = Rules.NONE;
         if (game.phase == Rules.GIVE) {
@@ -123,6 +143,7 @@ class VitrineView extends WatchUi.View {
         }
         save();
         WatchUi.requestUpdate();
+        startHouse();
         return true;
     }
 
@@ -157,10 +178,73 @@ class VitrineView extends WatchUi.View {
     // The other side chooses first next time.
     function newGame() as Void {
         stopTimer();
+        stopHouse();
         first = 1 - first;
         game = new Game(squaresNext, first);
         choice = Rules.NONE;
         screen = SHELF;
+        save();
+        WatchUi.requestUpdate();
+        startHouse();
+    }
+
+    // A new opponent starts afresh: score to nothing, and you choose first.
+    function setOpponent(which as Number) as Void {
+        opponent = which;
+        score = [0, 0];
+        first = 1;
+        newGame();
+    }
+
+    // ------------------------------------------------------------ the house
+
+    function houseTurn() as Boolean {
+        return opponent != 0 && game.phase != Rules.OVER && game.turn == 1;
+    }
+
+    // Starts the house's timer when it is the house's turn; it waits a
+    // moment first, so its move does not land the instant yours does.
+    private function startHouse() as Void {
+        if (!houseTurn() || _houseTimer != null) { return; }
+        _houseAt = System.getTimer() + 700;
+        _houseTimer = new Timer.Timer();
+        (_houseTimer as Timer.Timer).start(method(:houseTick), 60, true);
+    }
+
+    private function stopHouse() as Void {
+        if (_houseTimer != null) {
+            (_houseTimer as Timer.Timer).stop();
+            _houseTimer = null;
+        }
+        _house = null;
+        _planned = Rules.NONE;
+        _shown = Rules.NONE;
+    }
+
+    function houseTick() as Void {
+        if (!houseTurn()) { stopHouse(); WatchUi.requestUpdate(); return; }
+        if (System.getTimer() < _houseAt) { return; }
+        if (game.phase == Rules.PLACE) {
+            if (_house == null) { _house = new HouseMove(game, opponent); }
+            var move = _house as HouseMove;
+            if (!move.step()) { return; }
+            _house = null;
+            _planned = move.give;
+            game.place(move.cell);
+            _shown = move.cell;
+            screen = CABINET;
+            if (game.phase == Rules.OVER) {
+                if (game.winner >= 0) { score[game.winner] += 1; }
+                stopHouse();
+            } else {
+                _houseAt = System.getTimer() + 900;   // let its vase be seen
+            }
+        } else {
+            var piece = game.onShelf(_planned) ? _planned : House.chooseGive(game, opponent);
+            stopHouse();
+            game.give(piece);
+            screen = CABINET;
+        }
         save();
         WatchUi.requestUpdate();
     }
@@ -219,7 +303,7 @@ class VitrineView extends WatchUi.View {
             var piece = game.board[cell];
             if (cell == choice) { piece = game.hand; }
             if (piece >= 0) { dc.drawBitmap(x + 13, y + 1, _vases[piece]); }
-            if (cell == choice || won) { ring(dc, x, y, GLOW, 3); }
+            if (cell == choice || cell == _shown || won) { ring(dc, x, y, GLOW, 3); }
         }
         dc.setPenWidth(1);
         // The vase in hand waits below the cabinet until it is set.
@@ -272,11 +356,16 @@ class VitrineView extends WatchUi.View {
                 top = text(Rez.Strings.Draw);
                 color = Graphics.COLOR_LT_GRAY;
             } else {
-                top = Lang.format(text(Rez.Strings.Wins), [player(game.winner)]);
+                top = opponent == 0 ? Lang.format(text(Rez.Strings.Wins), [player(game.winner)])
+                    : text(game.winner == 0 ? Rez.Strings.YouWin : Rez.Strings.HouseWins);
                 color = SIDE_COLORS[game.winner];
             }
         } else if (choice != Rules.NONE) {
             top = text(Rez.Strings.Confirm);
+        } else if (houseTurn()) {
+            top = text(Rez.Strings.HouseThinks);
+        } else if (opponent != 0) {
+            top = text(game.phase == Rules.GIVE ? Rez.Strings.YouChoose : Rez.Strings.YouPlace);
         } else {
             top = Lang.format(text(game.phase == Rules.GIVE ? Rez.Strings.Chooses : Rez.Strings.Places), [player(game.turn)]);
         }

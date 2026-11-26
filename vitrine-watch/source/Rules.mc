@@ -69,13 +69,122 @@ module Rules {
     function winningCells(board as Array<Number>, piece as Number, squares as Boolean) as Number {
         var cells = 0;
         for (var cell = 0; cell < 16; cell++) {
-            if (board[cell] != EMPTY) { continue; }
-            board[cell] = piece;
-            if (winsAt(board, cell, squares)[0] != 0) { cells |= 1 << cell; }
-            board[cell] = EMPTY;
+            if (board[cell] == EMPTY && wouldWin(board, cell, piece, squares)) { cells |= 1 << cell; }
         }
         return cells;
     }
+
+    // For the house, which asks "would this vase win here?" thousands of
+    // times: every line, the square ones from index 10 on, and the lines
+    // through each niche.
+    const FIRST_SQUARE = 10;
+    const ALL_LINES = [
+        [0, 1, 2, 3],
+        [4, 5, 6, 7],
+        [8, 9, 10, 11],
+        [12, 13, 14, 15],
+        [0, 4, 8, 12],
+        [1, 5, 9, 13],
+        [2, 6, 10, 14],
+        [3, 7, 11, 15],
+        [0, 5, 10, 15],
+        [3, 6, 9, 12],
+        [0, 1, 4, 5],
+        [1, 2, 5, 6],
+        [2, 3, 6, 7],
+        [4, 5, 8, 9],
+        [5, 6, 9, 10],
+        [6, 7, 10, 11],
+        [8, 9, 12, 13],
+        [9, 10, 13, 14],
+        [10, 11, 14, 15]
+    ];
+    const THROUGH = [
+        [0, 4, 8, 10],
+        [0, 5, 10, 11],
+        [0, 6, 11, 12],
+        [0, 7, 9, 12],
+        [1, 4, 10, 13],
+        [1, 5, 8, 10, 11, 13, 14],
+        [1, 6, 9, 11, 12, 14, 15],
+        [1, 7, 12, 15],
+        [2, 4, 13, 16],
+        [2, 5, 9, 13, 14, 16, 17],
+        [2, 6, 8, 14, 15, 17, 18],
+        [2, 7, 15, 18],
+        [3, 4, 9, 16],
+        [3, 5, 16, 17],
+        [3, 6, 17, 18],
+        [3, 7, 8, 18]
+    ];
+
+    // Whether setting `piece` in the empty niche `cell` completes a line.
+    function wouldWin(board as Array<Number>, cell as Number, piece as Number, squares as Boolean) as Boolean {
+        var lines = THROUGH[cell];
+        for (var i = 0; i < lines.size(); i++) {
+            var index = lines[i];
+            if (index >= FIRST_SQUARE && !squares) { break; }
+            var line = ALL_LINES[index];
+            var yes = piece;
+            var no = ~piece;
+            var full = true;
+            for (var j = 0; j < 4; j++) {
+                var c = line[j];
+                if (c == cell) { continue; }
+                var p = board[c];
+                if (p < 0) { full = false; break; }
+                yes &= p;
+                no &= ~p;
+            }
+            if (full && ((yes | no) & 15) != 0) { return true; }
+        }
+        return false;
+    }
+
+    // What a vase needs to win somewhere on this board, from every line with
+    // three vases and one empty niche: the low nibble holds the "yes" traits
+    // such a line shares (a vase having any of them completes it), the high
+    // nibble the "no" traits (a vase lacking any of them completes it).
+    function threats(board as Array<Number>, squares as Boolean) as Number {
+        var yes = 0;
+        var no = 0;
+        var count = squares ? ALL_LINES.size() : FIRST_SQUARE;
+        for (var i = 0; i < count; i++) {
+            var line = ALL_LINES[i];
+            var y = 15;
+            var n = 15;
+            var empty = 0;
+            for (var j = 0; j < 4; j++) {
+                var p = board[line[j]];
+                if (p < 0) {
+                    empty++;
+                    if (empty > 1) { break; }
+                } else {
+                    y &= p;
+                    n &= ~p;
+                }
+            }
+            if (empty == 1) {
+                yes |= y;
+                no |= n & 15;
+            }
+        }
+        return yes | (no << 4);
+    }
+
+    // Whether `piece` meets one of those needs.
+    function meets(threat as Number, piece as Number) as Boolean {
+        return (piece & threat & 15) != 0 || ((~piece) & (threat >> 4) & 15) != 0;
+    }
+
+    // Whether `piece` would win in some empty niche.
+    function canWin(board as Array<Number>, piece as Number, squares as Boolean) as Boolean {
+        for (var cell = 0; cell < 16; cell++) {
+            if (board[cell] == EMPTY && wouldWin(board, cell, piece, squares)) { return true; }
+        }
+        return false;
+    }
+
 
     function bitCount(n as Number) as Number {
         var c = 0;

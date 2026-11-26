@@ -19,4 +19,14 @@
     <string id="Round">rond</string>
     <string id="Lily">lys</string>
     <string id="Empty">vide</string>
+    <string id="Opponent">Adversaire</string>
+    <string id="Friend">Deux joueurs</string>
+    <string id="HouseGentle">Maison douce</string>
+    <string id="HouseSharp">Maison rusée</string>
+    <string id="YouChoose">Vous choisissez</string>
+    <string id="YouPlace">Vous placez</string>
+    <string id="HouseThinks">La maison réfléchit…</string>
+    <string id="YouWin">Vous gagnez !</string>
+    <string id="HouseWins">La maison gagne !</string>
+    <string id="Current">actuel</string>
 </strings>
