@@ -11,6 +11,7 @@ class VitrineDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(event as WatchUi.ClickEvent) as Boolean {
         var xy = event.getCoordinates();
+        if (_view.onMenuButton(xy[0], xy[1])) { return onMenu(); }
         _view.tap(xy[0], xy[1]);
         return true;
     }
@@ -46,7 +47,8 @@ class VitrineDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Holding the bottom button: a new game, the square rule, the score.
+    // The menu button on the left edge, or holding the bottom button: a new
+    // game, the square rule, the score.
     function onMenu() as Boolean {
         var menu = new WatchUi.Menu2({ :title => WatchUi.loadResource(Rez.Strings.AppName) as String });
         menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.NewGame) as String, null, :newGame, {}));

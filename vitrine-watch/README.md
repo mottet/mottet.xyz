@@ -26,7 +26,8 @@ two-by-two squares can count too.
 - **The end of a game.** A win lights the line and names the traits it
   shares. Tap for a new game: the other player chooses first, and the score
   is kept.
-- **The menu** (hold the bottom button): a new game, squares win (two small
+- **The menu** (tap the three brass bars on the left edge, or hold the
+  bottom button): a new game, squares win (two small
   squares under the title when it is on; it takes effect at once before the
   first move, otherwise from the next game), and resetting the score.
 

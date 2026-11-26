@@ -139,6 +139,11 @@ class VitrineView extends WatchUi.View {
         return true;
     }
 
+    // The menu button: three brass bars in the free band left of the grid.
+    function onMenuButton(x as Number, y as Number) as Boolean {
+        return x < X0 - 10 && (y - (Y0 + GRID / 2)).abs() < 56;
+    }
+
     function toggleScreen() as Void {
         show(screen == CABINET ? SHELF : CABINET);
     }
@@ -195,6 +200,7 @@ class VitrineView extends WatchUi.View {
         if (screen == CABINET) { drawCabinet(dc); } else { drawShelf(dc); }
         drawStatus(dc);
         drawDots(dc);
+        drawMenuButton(dc);
     }
 
     private function drawCabinet(dc as Graphics.Dc) as Void {
@@ -309,6 +315,14 @@ class VitrineView extends WatchUi.View {
     }
 
     // Two dots on the right edge: which of the two screens is up.
+    private function drawMenuButton(dc as Graphics.Dc) as Void {
+        var y = Y0 + GRID / 2;
+        dc.setColor(BRASS_DEEP, Graphics.COLOR_TRANSPARENT);
+        for (var i = -1; i <= 1; i++) {
+            dc.fillRoundedRectangle(22, y + i * 9 - 2, 22, 4, 2);
+        }
+    }
+
     private function drawDots(dc as Graphics.Dc) as Void {
         var x = dc.getWidth() - 14;
         var y = dc.getHeight() / 2;
