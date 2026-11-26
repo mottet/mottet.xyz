@@ -1,0 +1,73 @@
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+class VitrineDelegate extends WatchUi.BehaviorDelegate {
+    private var _view as VitrineView;
+
+    function initialize(view as VitrineView) {
+        BehaviorDelegate.initialize();
+        _view = view;
+    }
+
+    function onTap(event as WatchUi.ClickEvent) as Boolean {
+        var xy = event.getCoordinates();
+        _view.tap(xy[0], xy[1]);
+        return true;
+    }
+
+    // The top button confirms the pick.
+    function onSelect() as Boolean {
+        return _view.confirm();
+    }
+
+    // The bottom button lets go of a pick, else leaves.
+    function onBack() as Boolean {
+        return _view.cancel();
+    }
+
+    // A swipe up or down turns between the cabinet and the shelf.
+    function onNextPage() as Boolean {
+        _view.toggleScreen();
+        return true;
+    }
+
+    function onPreviousPage() as Boolean {
+        _view.toggleScreen();
+        return true;
+    }
+
+    // Holding the bottom button: a new game, the square rule, the score.
+    function onMenu() as Boolean {
+        var menu = new WatchUi.Menu2({ :title => WatchUi.loadResource(Rez.Strings.AppName) as String });
+        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.NewGame) as String, null, :newGame, {}));
+        menu.addItem(new WatchUi.ToggleMenuItem(WatchUi.loadResource(Rez.Strings.Squares) as String,
+            WatchUi.loadResource(Rez.Strings.SquaresHint) as String, :squares, _view.squaresNext, {}));
+        menu.addItem(new WatchUi.MenuItem(WatchUi.loadResource(Rez.Strings.ResetScore) as String,
+            _view.score[0] + " – " + _view.score[1], :resetScore, {}));
+        WatchUi.pushView(menu, new VitrineMenuDelegate(_view), WatchUi.SLIDE_UP);
+        return true;
+    }
+}
+
+class VitrineMenuDelegate extends WatchUi.Menu2InputDelegate {
+    private var _view as VitrineView;
+
+    function initialize(view as VitrineView) {
+        Menu2InputDelegate.initialize();
+        _view = view;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var id = item.getId();
+        if (id == :squares) {
+            _view.setSquares((item as WatchUi.ToggleMenuItem).isEnabled());
+            return;
+        }
+        if (id == :newGame) {
+            _view.newGame();
+        } else if (id == :resetScore) {
+            _view.resetScore();
+        }
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+    }
+}

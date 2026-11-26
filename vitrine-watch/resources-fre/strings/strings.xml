@@ -1,0 +1,22 @@
+<strings>
+    <string id="AppName">Vitrine</string>
+    <string id="Player1">Joueur 1</string>
+    <string id="Player2">Joueur 2</string>
+    <string id="Chooses">$1$ choisit</string>
+    <string id="Places">$1$ place</string>
+    <string id="Confirm">Touchez encore</string>
+    <string id="Wins">$1$ gagne !</string>
+    <string id="Draw">Match nul</string>
+    <string id="NewGame">Nouvelle partie</string>
+    <string id="Squares">Carrés gagnants</string>
+    <string id="SquaresHint">2 × 2 pareils</string>
+    <string id="ResetScore">Remettre à zéro</string>
+    <string id="Tall">grand</string>
+    <string id="Short">petit</string>
+    <string id="Jade">jade</string>
+    <string id="Amber">ambre</string>
+    <string id="Faceted">à facettes</string>
+    <string id="Round">rond</string>
+    <string id="Lily">lys</string>
+    <string id="Empty">vide</string>
+</strings>

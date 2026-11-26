@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!-- Vitrine on a Garmin Venu 2: two players, one watch, no phone. -->
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="41830f3e24cc42cebf36952c2d4838cc" type="watch-app" name="@Strings.AppName" entry="VitrineApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0">
+        <iq:products>
+            <iq:product id="venu2"/>
+        </iq:products>
+        <iq:permissions/>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+            <iq:language>fre</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

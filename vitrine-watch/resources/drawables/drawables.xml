@@ -1,0 +1,20 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
+    <!-- Made by art/build-art.cjs from the site's own vase drawing. -->
+    <bitmap id="Vase0" filename="vase_0.png"/>
+    <bitmap id="Vase1" filename="vase_1.png"/>
+    <bitmap id="Vase2" filename="vase_2.png"/>
+    <bitmap id="Vase3" filename="vase_3.png"/>
+    <bitmap id="Vase4" filename="vase_4.png"/>
+    <bitmap id="Vase5" filename="vase_5.png"/>
+    <bitmap id="Vase6" filename="vase_6.png"/>
+    <bitmap id="Vase7" filename="vase_7.png"/>
+    <bitmap id="Vase8" filename="vase_8.png"/>
+    <bitmap id="Vase9" filename="vase_9.png"/>
+    <bitmap id="Vase10" filename="vase_10.png"/>
+    <bitmap id="Vase11" filename="vase_11.png"/>
+    <bitmap id="Vase12" filename="vase_12.png"/>
+    <bitmap id="Vase13" filename="vase_13.png"/>
+    <bitmap id="Vase14" filename="vase_14.png"/>
+    <bitmap id="Vase15" filename="vase_15.png"/>
+</drawables>
