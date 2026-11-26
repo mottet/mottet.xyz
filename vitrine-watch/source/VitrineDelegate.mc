@@ -15,9 +15,19 @@ class VitrineDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // The top button confirms the pick.
+    // The top button confirms the pick. A tap on a touch screen also comes as
+    // onSelect before onTap, so the button is taken here, by its key, and
+    // onSelect declines to let every tap reach onTap with its place.
+    function onKey(event as WatchUi.KeyEvent) as Boolean {
+        if (event.getKey() == WatchUi.KEY_ENTER) {
+            _view.confirm();
+            return true;
+        }
+        return false;
+    }
+
     function onSelect() as Boolean {
-        return _view.confirm();
+        return false;
     }
 
     // The bottom button lets go of a pick, else leaves.

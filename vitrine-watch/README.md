@@ -15,8 +15,11 @@ two-by-two squares can count too.
   vase in hand below it. The watch turns to the screen the move needs. A
   swipe up or down shows the other one, for example to look at the cabinet
   before choosing.
-- **Tap to pick, tap again to confirm** (the top button confirms too). The
-  back button lets go of a pick, or else leaves the app.
+- **Tap to pick, tap the pick again to confirm** (the top button confirms
+  too). A tap anywhere else lets go of the pick, and so does the back button,
+  which otherwise leaves the app. A touch watch sends every tap as `onSelect`
+  before `onTap`, so the delegate takes the top button by its key
+  (`KEY_ENTER`) and declines `onSelect`.
 - **Who acts is written at the top**, brass for Player 1 and rose for
   Player 2. After a vase is set, the cabinet stays up for a moment, then the
   same player chooses from the shelf.

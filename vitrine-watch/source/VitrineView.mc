@@ -86,14 +86,16 @@ class VitrineView extends WatchUi.View {
             return true;
         }
         var slot = slotAt(x, y);
-        if (game.phase == Rules.PLACE) {
-            if (screen != CABINET) { show(CABINET); return true; }
-            if (slot < 0 || game.board[slot] != Rules.EMPTY) { return false; }
-        } else {
-            if (screen != SHELF) { show(SHELF); return true; }
-            if (slot < 0 || !game.onShelf(slot)) { return false; }
+        if (screen != (game.phase == Rules.PLACE ? CABINET : SHELF)) {
+            show(game.phase == Rules.PLACE ? CABINET : SHELF);
+            return true;
         }
-        if (slot == choice) { return confirm(); }
+        // With a pick up, a tap on it confirms and a tap anywhere else lets go.
+        if (choice != Rules.NONE) {
+            return slot == choice ? confirm() : cancel();
+        }
+        if (slot < 0) { return false; }
+        if (game.phase == Rules.PLACE ? game.board[slot] != Rules.EMPTY : !game.onShelf(slot)) { return false; }
         choice = slot;
         WatchUi.requestUpdate();
         return true;
@@ -211,11 +213,7 @@ class VitrineView extends WatchUi.View {
             var piece = game.board[cell];
             if (cell == choice) { piece = game.hand; }
             if (piece >= 0) { dc.drawBitmap(x + 13, y + 1, _vases[piece]); }
-            if (cell == choice || won) {
-                ring(dc, x, y, GLOW, 3);
-            } else if (cell == game.last && !over) {
-                ring(dc, x, y, BRASS_DEEP, 2);
-            }
+            if (cell == choice || won) { ring(dc, x, y, GLOW, 3); }
         }
         dc.setPenWidth(1);
         // The vase in hand waits below the cabinet until it is set.
