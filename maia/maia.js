@@ -1,7 +1,7 @@
 'use strict';
 
 // Maïa's site. One page: a gate, then the parents' tools (Today, Feeds,
-// Journal, Care, News) or the family's news, by the role the cookie holds.
+// Milk, Journal, Care, News) or the family's news, by the role the cookie holds.
 // Records come from /api/records and arrive live on the /maia socket; every
 // write goes through save(), which the server validates and broadcasts.
 (function () {
@@ -14,7 +14,7 @@
   // This phone's own random id, so its reactions can be told apart and taken back.
   const device = (() => { let d = store.get('maia-device'); if (!/^[a-f0-9]{32}$/.test(d || '')) { d = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('maia-device', d); } return d; })();
   const EMOJI = ['❤️', '🥰', '😂', '🥹', '👏', '🎉'];
-  const VIEWS = ['today', 'feeds', 'journal', 'care', 'news'];
+  const VIEWS = ['today', 'feeds', 'milk', 'journal', 'care', 'news'];
   const view = () => { const h = location.hash.replace('#', ''); return VIEWS.includes(h) ? h : 'today'; };
 
   // ---- time -------------------------------------------------------------
@@ -68,6 +68,14 @@
     }
     return out.filter(([a, b]) => b > a);
   };
+  // A bottle is a feed with side 'bottle': `ml` in it, `drunk` (null until told: all of it), `from` the containers.
+  const isBottle = f => f.side === 'bottle';
+  const breastFeeds = () => feeds().filter(f => !isBottle(f));
+  const lastBreast = () => breastFeeds().find(f => f.end) || null;
+  const drunkOf = f => (isBottle(f) ? (f.drunk ?? f.ml ?? 0) : 0);
+  const leftoverOf = f => (isBottle(f) && f.end && f.ml != null ? Math.max(0, f.ml - drunkOf(f)) : 0);
+  const breastMs = f => (isBottle(f) ? 0 : feedMs(f));
+  const feedWhat = f => (isBottle(f) ? `Bottle${f.ml != null ? `, ${f.end && f.drunk != null && f.drunk !== f.ml ? `${f.drunk} of ${f.ml}` : f.ml} ml` : ''}` : sidesText(f));
   // A feed stopped too early can be continued for this long after it ended; the gap becomes a pause.
   const CONTINUE_MS = 60 * 60000;
   const cares = () => all('care').sort((a, b) => new Date(b.at) - new Date(a.at));
@@ -210,11 +218,11 @@
 
   function parentsPage() {
     const v = view();
-    const tabs = [['today', 'Today'], ['feeds', 'Feeds'], ['journal', 'Journal'], ['care', 'Care'], ['news', 'News']];
+    const tabs = [['today', 'Today'], ['feeds', 'Feeds'], ['milk', 'Milk'], ['journal', 'Journal'], ['care', 'Care'], ['news', 'News']];
     return `<div class="topbar">${themeButton()}<button class="btn btn-ghost" type="button" data-action="logout" aria-label="Leave" title="Leave">${A.icon('leave')}</button></div>
       ${masthead('en')}
       <nav class="tabs" aria-label="Tools">${tabs.map(([id, label]) => `<a href="#${id}" ${v === id ? 'aria-current="page"' : ''}>${A.icon(id)}<span>${label}</span></a>`).join('')}</nav>
-      <main id="view-${v}">${({ today: todayView, feeds: feedsView, journal: journalView, care: careView, news: newsView })[v]()}</main>`;
+      <main id="view-${v}">${({ today: todayView, feeds: feedsView, milk: milkView, journal: journalView, care: careView, news: newsView })[v]()}</main>`;
   }
 
   // ---- the tit in the Feeding card, as on the watch ---------------------------
@@ -250,20 +258,20 @@
   function todayView() {
     const run = running(), last = lastDone(), todays = feeds().filter(f => localDay(f.start) === today());
     const vit = vitaminToday(), next = nextAppointment();
-    const suggest = last ? (last.side === 'left' ? 'right' : last.side === 'right' ? 'left' : 'either side') : 'either side';
+    const lb = lastBreast(), suggest = lb ? (lb.side === 'left' ? 'right' : lb.side === 'right' ? 'left' : 'either side') : 'either side';
     return `<section class="card" aria-labelledby="feed-now">
       <div class="perch" data-perch>${birdArt()}</div>
-      <div class="card-head"><h2 id="feed-now" style="margin:0">${run ? `${isPaused(run) ? 'Paused' : 'Feeding'}, ${run.side}` : 'Feeding'}</h2>${run ? `<span class="pill">since ${fmtTime(run.start)}</span>` : ''}</div>
-      ${run ? `<div class="timer${isPaused(run) ? ' paused' : ''}" data-feed="${run.id}">${elapsed(feedMs(run))}<small>${isPaused(run) ? `paused at ${fmtTime(pausesOf(run).find(p => !p.end).start)}` : run.side === 'both' ? 'both sides' : `${run.side} side${switchesOf(run).length ? ` since ${fmtTime(switchesOf(run)[switchesOf(run).length - 1].at)}` : ''}`}</small></div>
+      <div class="card-head"><h2 id="feed-now" style="margin:0">${run ? `${isPaused(run) ? 'Paused' : 'Feeding'}, ${isBottle(run) ? 'bottle' : run.side}` : 'Feeding'}</h2>${run ? `<span class="pill">since ${fmtTime(run.start)}</span>` : ''}</div>
+      ${run ? `<div class="timer${isPaused(run) ? ' paused' : ''}" data-feed="${run.id}">${elapsed(feedMs(run))}<small>${isPaused(run) ? `paused at ${fmtTime(pausesOf(run).find(p => !p.end).start)}` : isBottle(run) ? `${run.ml != null ? `${run.ml} ml` : 'bottle'}${(run.from || []).length ? ` from ${run.from.map(p => `#${noOf(p.c)}`).join(', ')}` : ''}` : run.side === 'both' ? 'both sides' : `${run.side} side${switchesOf(run).length ? ` since ${fmtTime(switchesOf(run)[switchesOf(run).length - 1].at)}` : ''}`}</small></div>
         <div class="row">${isPaused(run) ? `<button class="btn btn-big btn-primary" type="button" data-action="resume-feed" data-id="${run.id}">${A.icon('play')}Resume</button>` : `<button class="btn btn-big" type="button" data-action="pause-feed" data-id="${run.id}">${A.icon('pause')}Pause</button>`}<button class="btn btn-big btn-bark" type="button" data-action="stop-feed" data-id="${run.id}">${A.icon('stop')}Stop</button></div>
-        ${run.side === 'both' ? '' : `<div class="row" style="margin-top:8px"><button class="btn btn-big" type="button" data-action="switch-side" data-id="${run.id}">${A.icon(other(run.side))}Switch to ${other(run.side)}</button></div>`}<div class="row" style="margin-top:8px"><button class="btn" type="button" data-action="edit-feed" data-id="${run.id}">${A.icon('pen')}Fix the start or add a note</button></div>`
-      : `<p class="note">${last ? `Last feed ${ago(last.end)}: ${sidesText(last)}, ${duration(feedMs(last))}. Next, ${suggest}.` : 'No feed logged yet. Tap a side when she starts.'}</p>
-        ${last && Date.now() - Date.parse(last.end) < CONTINUE_MS ? `<div class="row" style="margin-bottom:8px"><button class="btn" type="button" data-action="continue-feed" data-id="${last.id}">${A.icon('play')}Continue the last feed (${last.side})</button></div>` : ''}
-        <div class="row"><button class="btn btn-big ${suggest === 'left' ? 'btn-primary' : ''}" type="button" data-action="start-feed" data-side="left">${A.icon('left')}Left</button><button class="btn btn-big ${suggest === 'right' ? 'btn-primary' : ''}" type="button" data-action="start-feed" data-side="right">${A.icon('right')}Right</button></div>
+        ${run.side === 'both' || isBottle(run) ? '' : `<div class="row" style="margin-top:8px"><button class="btn btn-big" type="button" data-action="switch-side" data-id="${run.id}">${A.icon(other(run.side))}Switch to ${other(run.side)}</button></div>`}<div class="row" style="margin-top:8px"><button class="btn" type="button" data-action="edit-feed" data-id="${run.id}">${A.icon('pen')}Fix the start or add a note</button></div>`
+      : `<p class="note">${last ? `Last feed ${ago(last.end)}: ${feedWhat(last)}, ${duration(feedMs(last))}. Next breast, ${suggest}.` : 'No feed logged yet. Tap a side when she starts.'}</p>
+        ${last && Date.now() - Date.parse(last.end) < CONTINUE_MS ? `<div class="row" style="margin-bottom:8px"><button class="btn" type="button" data-action="continue-feed" data-id="${last.id}">${A.icon('play')}Continue the last feed (${isBottle(last) ? 'bottle' : last.side})</button></div>` : ''}
+        <div class="row start-row"><button class="btn btn-big ${suggest === 'left' ? 'btn-primary' : ''}" type="button" data-action="start-feed" data-side="left">${A.icon('left')}Left</button><button class="btn btn-big ${suggest === 'right' ? 'btn-primary' : ''}" type="button" data-action="start-feed" data-side="right">${A.icon('right')}Right</button><button class="btn btn-big" type="button" data-action="start-bottle">${A.icon('bottle')}Bottle</button></div>
         <div class="row" style="margin-top:8px"><button class="btn" type="button" data-action="add-feed">${A.icon('plus')}A past feed</button></div>`}
     </section>
     <section class="card" aria-label="Today">
-      <div class="stat-row"><div class="stat"><b>${todays.length}</b><span>feeds today</span></div><div class="stat"><b>${duration(todays.reduce((s, f) => s + feedMs(f), 0))}</b><span>at the breast</span></div><div class="stat"><b>${I.age('en', facts().born).replace(' old', '')}</b><span>old</span></div></div>
+      <div class="stat-row"><div class="stat"><b>${todays.length}</b><span>feeds today</span></div><div class="stat"><b>${duration(todays.reduce((s, f) => s + breastMs(f), 0))}</b><span>at the breast</span></div>${todays.some(isBottle) ? `<div class="stat"><b>${todays.reduce((s, f) => s + drunkOf(f), 0)} ml</b><span>by bottle</span></div>` : `<div class="stat"><b>${I.age('en', facts().born).replace(' old', '')}</b><span>old</span></div>`}</div>
     </section>
     <section class="card" aria-label="Care today">
       <div class="row"><button class="btn ${vit ? 'btn-primary' : ''}" type="button" data-action="vitamin" aria-pressed="${Boolean(vit)}">${A.icon(vit ? 'check' : 'drop')}${vit ? `Vitamin D given at ${fmtTime(vit.at)}` : 'Vitamin D not yet today'}</button></div>
@@ -301,7 +309,7 @@
     const head = title => `<h2 id="reminders" style="margin:0 0 6px">${title}</h2>`;
     if (!push.supported) return `<section class="card" aria-labelledby="reminders">${head('Reminders')}<p class="note" style="margin:0">${push.ios && !push.standalone ? 'On an iPhone, reminders come from the home-screen app: Share, then “Add to Home Screen”, and open it from there.' : 'This browser cannot show reminders. Chrome on Android or the home-screen app on an iPhone can.'}</p></section>`;
     if (!push.ready) return '';
-    if (!push.id || !push.settings) return `<section class="card" aria-labelledby="reminders">${head('Reminders')}<p class="note">Vitamin D, appointments, a feed that runs long, a long gap between feeds, and new journal pages, as notes on this phone.</p>
+    if (!push.id || !push.settings) return `<section class="card" aria-labelledby="reminders">${head('Reminders')}<p class="note">Vitamin D, appointments, a feed that runs long, a long gap between feeds, milk about to expire, and new journal pages, as notes on this phone.</p>
       <div class="row"><button class="btn" type="button" data-action="push-on" ${push.busy ? 'disabled' : ''}>${A.icon('bell')}${push.busy ? 'Asking the phone…' : 'Turn on reminders on this phone'}</button></div>${push.error ? `<p class="note" style="margin:8px 0 0">${esc(push.error)}</p>` : ''}</section>`;
     const s = push.settings, on = k => (s[k] ? 'checked' : '');
     const line = (k, text, extra = '') => `<div class="check"><input type="checkbox" id="rem-${k}" name="${k}" ${on(k)}><label for="rem-${k}">${text}</label>${extra}</div>`;
@@ -311,6 +319,7 @@
         ${line('appointments', 'Appointments, the evening before and an hour before')}
         ${line('longFeed', 'A feed still running after 40 minutes')}
         ${line('noFeed', 'No feed for 2½ hours, then every 30 minutes')}
+        ${line('milk', 'Milk in the stock about to expire')}
         ${line('journal', 'A new page in the journal, written on the other phone')}
       </form>
       <div class="row" style="margin-top:8px"><button class="btn btn-ghost" type="button" data-action="push-off">${A.icon('bell-off')}Turn off on this phone</button></div></section>`;
@@ -324,7 +333,8 @@
   const dayStart = (d, back = 0) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - back); return x.getTime(); };
   const span = f => [Date.parse(f.start), f.end ? Date.parse(f.end) : Date.now()];
   const inDay = (f, from) => activeIn(f, from, from + DAY_MS);
-  const sideName = s => (s === 'both' ? 'Both sides' : s === 'left' ? 'Left' : 'Right');
+  const sideName = s => (s === 'both' ? 'Both sides' : s === 'bottle' ? 'Bottle' : s === 'left' ? 'Left' : 'Right');
+  const inDayBreast = (f, from) => (isBottle(f) ? 0 : inDay(f, from));
   const niceStep = max => [15, 30, 60, 90, 120, 180, 240].find(s => max / s <= 3) || 300;
   function rhythmCard() {
     const list = feeds();
@@ -332,7 +342,8 @@
     const now = Date.now();
     // The last 24 hours, in figures.
     const recent = list.filter(f => span(f)[1] > now - DAY_MS).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-    const atBreast = recent.reduce((s, f) => s + activeIn(f, now - DAY_MS, now), 0);
+    const atBreast = recent.filter(f => !isBottle(f)).reduce((s, f) => s + activeIn(f, now - DAY_MS, now), 0);
+    const bottled = list.filter(f => isBottle(f) && Date.parse(f.start) > now - DAY_MS).reduce((s, f) => s + drunkOf(f), 0);
     const starts = list.filter(f => Date.parse(f.start) > now - DAY_MS).map(f => Date.parse(f.start)).sort((a, b) => a - b);
     const every = starts.length > 1 ? (starts[starts.length - 1] - starts[0]) / (starts.length - 1) : null;
     const done = list.filter(f => f.end).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
@@ -341,14 +352,14 @@
     const run = running(), last = lastDone();
     if (!run && last && Date.parse(last.end) > now - DAY_MS) longest = Math.max(longest, now - Date.parse(last.end));
     const stat = (value, label) => `<div class="stat"><b>${value}</b><span>${label}</span></div>`;
-    const figures = `<div class="stat-row rhythm-stats">${stat(recent.length, 'feeds in 24 h')}${stat(duration(atBreast), 'at the breast')}${stat(every ? duration(every) : '–', 'between starts')}${stat(longest ? duration(longest) : '–', 'longest gap')}</div>`;
+    const figures = `<div class="stat-row rhythm-stats">${stat(recent.length, 'feeds in 24 h')}${stat(duration(atBreast), 'at the breast')}${list.some(isBottle) ? stat(`${bottled} ml`, 'by bottle') : ''}${stat(every ? duration(every) : '–', 'between starts')}${stat(longest ? duration(longest) : '–', 'longest gap')}</div>`;
 
     // A week of days, today on top.
     const strip = back => {
       const from = dayStart(now, back), day = localDay(from);
       const marks = list.filter(f => inDay(f, from) > 0).map(f => {
         const [a, b] = span(f);
-        const tip = `${switchesOf(f).length ? sidesText(f).replace(/^./, c => c.toUpperCase()) : sideName(f.side)}, ${fmtTime(a)}${f.end ? `–${fmtTime(b)}` : isPaused(f) ? ', paused' : ', still going'} · ${duration(feedMs(f))}${pausesOf(f).length ? ` (${pausesOf(f).length} pause${pausesOf(f).length > 1 ? 's' : ''})` : ''}`;
+        const tip = isBottle(f) ? `${feedWhat(f)}, ${fmtTime(a)}${f.end ? `–${fmtTime(b)}` : ', still going'}` : `${switchesOf(f).length ? sidesText(f).replace(/^./, c => c.toUpperCase()) : sideName(f.side)}, ${fmtTime(a)}${f.end ? `–${fmtTime(b)}` : isPaused(f) ? ', paused' : ', still going'} · ${duration(feedMs(f))}${pausesOf(f).length ? ` (${pausesOf(f).length} pause${pausesOf(f).length > 1 ? 's' : ''})` : ''}`;
         // Only the time at the breast is drawn; a pause leaves the strip empty.
         const pieces = sidedSpans(f), lastPiece = pieces[pieces.length - 1];
         return pieces.map(piece => { const x = Math.max(piece[0], from), y = Math.min(piece[1], from + DAY_MS); return y > x ? [piece, x, y] : null; }).filter(Boolean)
@@ -357,19 +368,19 @@
       const count = list.filter(f => { const s = Date.parse(f.start); return s >= from && s < from + DAY_MS; }).length;
       const label = back === 0 ? 'Today' : new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' }).format(new Date(from));
       const future = back === 0 ? `<span class="track-future" style="left:${((now - from) / DAY_MS * 100).toFixed(2)}%"></span>` : '';
-      return `<div class="strip" role="img" aria-label="${esc(`${fmtDay(day)}: ${count} feed${count === 1 ? '' : 's'}, ${duration(list.reduce((s, f) => s + inDay(f, from), 0))}`)}"><span class="strip-day">${label}</span><span class="track" aria-hidden="true">${marks}${future}</span></div>`;
+      return `<div class="strip" role="img" aria-label="${esc(`${fmtDay(day)}: ${count} feed${count === 1 ? '' : 's'}, ${duration(list.reduce((s, f) => s + inDayBreast(f, from), 0))} at the breast`)}"><span class="strip-day">${label}</span><span class="track" aria-hidden="true">${marks}${future}</span></div>`;
     };
     // Days start with the first feed logged, so days before the log began never look like days without feeds.
     const born = dayStart(Math.min(...list.map(f => Date.parse(f.start))));
     const weekDays = Math.min(7, Math.round((dayStart(now) - born) / DAY_MS) + 1);
-    const legend = `<div class="legend" aria-hidden="true">${['left', 'right', 'both'].map(s => `<span><i class="swatch side-${s}"></i>${sideName(s)}</span>`).join('')}</div>`;
+    const legend = `<div class="legend" aria-hidden="true">${['left', 'right', 'both', ...(list.some(isBottle) ? ['bottle'] : [])].map(s => `<span><i class="swatch side-${s}"></i>${sideName(s)}</span>`).join('')}</div>`;
     const week = `<h3 class="chart-title">When she fed</h3>${legend}
       <div class="strips">${Array.from({ length: weekDays }, (_, i) => strip(i)).join('')}
         <div class="strip strip-axis" aria-hidden="true"><span class="strip-day"></span><span class="track-axis">${[0, 6, 12, 18, 24].map(h => `<span style="left:${h / 24 * 100}%">${pad(h)}</span>`).join('')}</span></div></div>`;
 
     // Two weeks of minutes at the breast.
     const nDays = Math.min(14, Math.round((dayStart(now) - born) / DAY_MS) + 1);
-    const days = Array.from({ length: nDays }, (_, i) => { const from = dayStart(now, nDays - 1 - i); return { from, ms: list.reduce((s, f) => s + inDay(f, from), 0), n: list.filter(f => { const s = Date.parse(f.start); return s >= from && s < from + DAY_MS; }).length }; });
+    const days = Array.from({ length: nDays }, (_, i) => { const from = dayStart(now, nDays - 1 - i); return { from, ms: list.reduce((s, f) => s + inDayBreast(f, from), 0), n: list.filter(f => { const s = Date.parse(f.start); return s >= from && s < from + DAY_MS; }).length }; });
     const maxMin = Math.max(30, ...days.map(d => minutes(d.ms)));
     const step = niceStep(maxMin), top = Math.ceil(maxMin / step) * step;
     const best = days.reduce((m, d) => (d.ms > m.ms ? d : m), days[0]);
@@ -391,9 +402,178 @@
   function feedsView() {
     const groups = groupByDay(feeds(), 'start');
     return `<h2>Feeds</h2>${rhythmCard()}<div class="row"><button class="btn" type="button" data-action="add-feed">${A.icon('plus')}Add a past feed</button></div>
-      ${groups.size ? [...groups].map(([day, list]) => `<div class="day-head"><span>${fmtDay(day)}</span><small>${list.length} feed${list.length > 1 ? 's' : ''}, ${duration(list.reduce((s, f) => s + feedMs(f), 0))}</small></div>
-        <ul class="list card" style="padding:4px 16px">${list.map(f => `<li><button class="rowbtn" type="button" data-action="edit-feed" data-id="${f.id}" aria-label="Edit the ${f.side} feed at ${fmtTime(f.start)}">${A.icon(f.side)}<span class="when">${fmtTime(f.start)}</span><span class="what">${sidesText(f)}${isPaused(f) ? ' · paused' : ''}${f.note ? `<small>${esc(f.note)}</small>` : ''}</span><span class="amount" ${f.end ? '' : `data-feed="${f.id}"`}>${f.end ? duration(feedMs(f)) : elapsed(feedMs(f))}</span></button></li>`).join('')}</ul>`).join('')
+      ${groups.size ? [...groups].map(([day, list]) => `<div class="day-head"><span>${fmtDay(day)}</span><small>${list.length} feed${list.length > 1 ? 's' : ''}, ${duration(list.reduce((s, f) => s + breastMs(f), 0))}${list.some(isBottle) ? `, ${list.reduce((s, f) => s + drunkOf(f), 0)} ml bottle` : ''}</small></div>
+        <ul class="list card" style="padding:4px 16px">${list.map(f => `<li><button class="rowbtn" type="button" data-action="edit-feed" data-id="${f.id}" aria-label="Edit the ${isBottle(f) ? 'bottle' : f.side} feed at ${fmtTime(f.start)}">${A.icon(f.side)}<span class="when">${fmtTime(f.start)}</span><span class="what">${feedWhat(f)}${isPaused(f) ? ' · paused' : ''}${f.note ? `<small>${esc(f.note)}</small>` : ''}</span><span class="amount" ${f.end ? '' : `data-feed="${f.id}"`}>${f.end ? duration(feedMs(f)) : elapsed(feedMs(f))}</span></button></li>`).join('')}</ul>`).join('')
       : `${A.nest()}<p class="empty">Nothing logged yet.</p>`}`;
+  }
+
+  // ---- milk: pumping, the stock and what it lasts -------------------------------
+  // A pumping ('pump') pours into one or more numbered containers ('milk'). A
+  // container's milk is what went in, less what bottles took and what was
+  // thrown; it keeps until a time set by where it is (KEEP), counted from the
+  // oldest milk in it, or from when it was thawed. Leftovers of a bottle are
+  // thrown when it ends. Pumping and the stock live on the Milk tab; giving a
+  // bottle is the Bottle button beside Left and Right.
+  const MILK_H = 3600000, MILK_DAY = 24 * MILK_H;
+  const KEEP = { room: 4 * MILK_H, fridge: 4 * MILK_DAY, thawed: 24 * MILK_H, freezerMonths: 4 };
+  const PLACE = { room: 'out', fridge: 'fridge', freezer: 'freezer', thawed: 'thawed' };
+  const pumps = () => all('pump').sort((a, b) => new Date(b.at) - new Date(a.at));
+  const containers = () => all('milk');
+  const noOf = id => { const c = state.records.get(id); return c && !c.deleted ? c.no : '?'; };
+  const nextNo = () => containers().reduce((m, c) => Math.max(m, c.no || 0), 0) + 1;
+  function milkLedger() {
+    const out = new Map(containers().map(c => [c.id, { c, filled: 0, at: null, used: 0, thrown: (c.thrown || []).reduce((s, t) => s + t.ml, 0) }]));
+    for (const p of all('pump')) for (const x of p.into || []) { const l = out.get(x.c); if (!l) continue; l.filled += x.ml; if (!l.at || p.at < l.at) l.at = p.at; }
+    for (const f of all('feed')) if (isBottle(f)) for (const x of f.from || []) { const l = out.get(x.c); if (l) l.used += x.ml; }
+    for (const l of out.values()) { l.left = Math.max(0, l.filled - l.used - l.thrown); l.until = keepsUntil(l.c, l.at); }
+    return out;
+  }
+  function keepsUntil(c, at) {
+    if (!at) return null;
+    if (c.place === 'thawed') { const t = (c.moves || []).find(m => m.to === 'thawed'); return Date.parse(t ? t.at : at) + KEEP.thawed; }
+    if (c.place === 'freezer') { const d = new Date(at); d.setMonth(d.getMonth() + KEEP.freezerMonths); return d.getTime(); }
+    return Date.parse(at) + KEEP[c.place];
+  }
+  const stock = () => [...milkLedger().values()].filter(l => l.left > 0).sort((a, b) => (a.until ?? Infinity) - (b.until ?? Infinity));
+  // What a bottle can be filled from: not frozen, not past its time, oldest first.
+  const usable = () => stock().filter(l => l.c.place !== 'freezer' && (l.until == null || l.until > Date.now()));
+  const untilText = ms => { if (ms == null) return ''; const left = ms - Date.now(); if (left <= 0) return 'expired'; const m = Math.round(left / 60000); return m < 60 ? `${m} min left` : m < 48 * 60 ? `${Math.floor(m / 60)} h left` : `${Math.floor(m / 1440)} days left`; };
+  const untilClass = ms => (ms == null ? '' : ms <= Date.now() ? ' expired' : ms - Date.now() < 12 * MILK_H ? ' soon' : '');
+  const containerLabel = l => `#${l.c.no} · ${l.left} ml · ${PLACE[l.c.place]}`;
+  // Thrown away on a day: what was thrown from containers plus what bottles left.
+  const thrownOn = day => containers().reduce((s, c) => s + (c.thrown || []).filter(t => localDay(t.at) === day).reduce((x, t) => x + t.ml, 0), 0)
+    + all('feed').filter(f => isBottle(f) && f.end && localDay(f.end) === day).reduce((s, f) => s + leftoverOf(f), 0);
+  const pumpedOn = day => all('pump').filter(p => localDay(p.at) === day).reduce((s, p) => s + (p.into || []).reduce((x, i) => x + i.ml, 0), 0);
+  const drunkOn = day => all('feed').filter(f => isBottle(f) && localDay(f.start) === day).reduce((s, f) => s + drunkOf(f), 0);
+  const pumpMl = p => (p.into || []).reduce((s, i) => s + i.ml, 0);
+
+  function milkView() {
+    const st = stock(), total = st.reduce((s, l) => s + l.left, 0);
+    const by = place => st.filter(l => l.c.place === place);
+    // How long it lasts: bottles drunk over the last three days.
+    const since = Date.now() - 3 * MILK_DAY;
+    const bottles = all('feed').filter(f => isBottle(f) && Date.parse(f.start) > since);
+    const perDay = bottles.length ? bottles.reduce((s, f) => s + drunkOf(f), 0) / Math.min(3, Math.max(1, (Date.now() - Math.min(...bottles.map(f => Date.parse(f.start)))) / MILK_DAY)) : 0;
+    const lasts = perDay ? total / perDay : null;
+    const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+    // The week back to the first pumping or bottle, so days before the log began never look empty.
+    const first = [...all('pump').map(p => p.at), ...all('feed').filter(isBottle).map(f => f.start)].map(localDay).sort()[0] || today();
+    const days = Array.from({ length: 7 }, (_, i) => localDay(Date.now() - i * MILK_DAY)).filter(d => d >= first);
+    const now = today();
+    const groups = groupByDay(pumps(), 'at');
+    return `<h2>Milk</h2>
+      <div class="row"><button class="btn btn-big btn-primary" type="button" data-action="add-pump">${A.icon('milk')}Log a pumping</button></div>
+      <section class="card" aria-labelledby="stock-title"><h2 id="stock-title" style="margin:0 0 8px">Stock</h2>
+        <div class="stat-row">${stat(`${total} ml`, 'in stock')}${stat(lasts == null ? '–' : lasts < 1 ? `${Math.round(lasts * 24)} h` : `${lasts.toFixed(1)} days`, 'at her bottle intake')}</div>
+        <p class="note" style="margin:10px 0 0">${['fridge', 'thawed', 'room', 'freezer'].filter(p => by(p).length).map(p => `${PLACE[p][0].toUpperCase() + PLACE[p].slice(1)}: ${by(p).reduce((s, l) => s + l.left, 0)} ml in ${by(p).length}`).join(' · ') || 'Nothing stored.'}</p>
+      </section>
+      ${st.length ? `<div class="day-head"><span>Use first</span><small>oldest on top</small></div>
+        <ul class="list card wrap milk-stock" style="padding:4px 16px">${st.map(l => `<li><button class="rowbtn" type="button" data-action="edit-milk" data-id="${l.c.id}">${A.icon(l.c.place === 'freezer' ? 'snow' : 'milk')}<span class="when no">#${l.c.no}</span><span class="what">${l.left} ml${l.left !== l.filled ? ` <span class="of">of ${l.filled}</span>` : ''} · ${PLACE[l.c.place]}<small>pumped ${l.at ? fmtDateTime(l.at) : '?'}${l.until ? ` · until ${fmtDateTime(l.until)}` : ''}${l.c.note ? ` · ${esc(l.c.note)}` : ''}</small></span><span class="amount keep${untilClass(l.until)}">${untilText(l.until)}</span></button></li>`).join('')}</ul>` : ''}
+      <section class="card" aria-labelledby="milk-days"><h2 id="milk-days" style="margin:0 0 8px">Day by day</h2>
+        <div class="stat-row">${stat(`${pumpedOn(now)} ml`, 'pumped today')}${stat(`${drunkOn(now)} ml`, 'drunk by bottle')}${stat(`${thrownOn(now)} ml`, 'thrown away')}</div>
+        <table class="milk-table"><thead><tr><th scope="col">Day</th><th scope="col">Pumped</th><th scope="col">Drunk</th><th scope="col">Thrown</th></tr></thead>
+          <tbody>${days.map(d => `<tr><th scope="row">${d === now ? 'Today' : new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' }).format(new Date(`${d}T12:00:00`))}</th><td>${pumpedOn(d)}</td><td>${drunkOn(d)}</td><td>${thrownOn(d)}</td></tr>`).join('')}</tbody></table>
+        <p class="note" style="margin:6px 0 0;font-size:16px">In ml. Thrown counts what was left in bottles too.</p>
+      </section>
+      <h2>Pumpings</h2>
+      ${groups.size ? [...groups].map(([day, list]) => `<div class="day-head"><span>${fmtDay(day)}</span><small>${list.length} time${list.length > 1 ? 's' : ''}, ${list.reduce((s, p) => s + pumpMl(p), 0)} ml</small></div>
+        <ul class="list card" style="padding:4px 16px">${list.map(p => `<li><button class="rowbtn" type="button" data-action="edit-pump" data-id="${p.id}" aria-label="Edit the pumping at ${fmtTime(p.at)}">${A.icon(p.side)}<span class="when">${fmtTime(p.at)}</span><span class="what">${sideName(p.side)}${p.minutes ? `, ${p.minutes} min` : ''}<small>into ${(p.into || []).map(i => `#${noOf(i.c)}`).join(', ') || 'nothing'}${p.note ? ` · ${esc(p.note)}` : ''}</small></span><span class="amount">${pumpMl(p)} ml</span></button></li>`).join('')}</ul>`).join('')
+      : `${A.nest()}<p class="empty">No pumping logged yet.</p>`}
+      <p class="note">Milk keeps ${KEEP.room / MILK_H} h out, ${KEEP.fridge / MILK_DAY} days in the fridge, ${KEEP.freezerMonths} months in the freezer, and ${KEEP.thawed / MILK_H} h once thawed in the fridge, never frozen again. A bottle she has started is finished within the hour; what she leaves is thrown.</p>`;
+  }
+
+  // Rows of [container, ml] inside a dialog. `choices` are [value, label];
+  // a value starting with "new:" makes a new container in that place.
+  function portionRows(dlg, rows, choices, onChange = () => {}) {
+    const box = dlg.querySelector('[data-rows]');
+    const draw = () => {
+      box.innerHTML = rows.map((r, i) => `<div class="portion"><label class="field"><span>${i ? 'And into' : box.dataset.label}</span><select data-row="${i}" data-k="c">${choices().map(([v, l]) => `<option value="${esc(v)}" ${v === r.c ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label class="field ml"><span>ml</span><input type="number" min="0" max="2000" step="5" inputmode="numeric" data-row="${i}" data-k="ml" value="${r.ml ?? ''}" required></label>${i ? `<button class="btn btn-ghost" type="button" data-unrow="${i}" aria-label="Remove this line" style="min-width:var(--tap);padding:0">${A.icon('trash')}</button>` : ''}</div>`).join('');
+      onChange();
+    };
+    box.addEventListener('input', e => { const el = e.target.closest('[data-row]'); if (!el) return; const r = rows[Number(el.dataset.row)]; r[el.dataset.k] = el.dataset.k === 'ml' ? (el.value === '' ? null : Number(el.value)) : el.value; if (el.tagName === 'SELECT') draw(); else onChange(); });
+    box.addEventListener('click', e => { const b = e.target.closest('[data-unrow]'); if (b) { rows.splice(Number(b.dataset.unrow), 1); draw(); } });
+    dlg.querySelector('[data-addrow]').addEventListener('click', () => { rows.push({ c: choices()[0][0], ml: null }); draw(); });
+    draw();
+  }
+
+  function pumpDialog(rec) {
+    const isNew = !rec;
+    rec = rec || { at: new Date().toISOString(), minutes: null, side: 'both', into: [], note: '' };
+    const ledger = milkLedger();
+    // Fresh milk may join a container pumped in the last day that is still out or in the fridge.
+    const joinable = [...ledger.values()].filter(l => (rec.into || []).some(i => i.c === l.c.id) || (l.left > 0 && ['room', 'fridge'].includes(l.c.place) && l.at && Date.now() - Date.parse(l.at) < MILK_DAY)).sort((a, b) => b.c.no - a.c.no);
+    const rows = (rec.into || []).length ? rec.into.map(i => ({ ...i })) : [{ c: 'new:fridge', ml: null }];
+    const choices = () => [['new:fridge', 'New, fridge'], ['new:freezer', 'New, freezer'], ['new:room', 'New, kept out'], ...joinable.map(l => [l.c.id, `Add to #${l.c.no}, ${l.left} ml`])];
+    const dlg = dialog({
+      title: isNew ? 'A pumping' : 'This pumping', remove: isNew ? null : 'Delete this pumping',
+      body: `<div class="fields-2">${field('When', 'at', 'datetime-local', toInput(rec.at), 'required')}${field('Minutes', 'minutes', 'number', rec.minutes ?? '', 'min="0" max="240" inputmode="numeric"')}</div>
+        ${select('Side', 'side', [['both', 'Both sides'], ['left', 'Left'], ['right', 'Right']], rec.side)}
+        <div data-rows data-label="Into"></div><button class="btn btn-ghost" type="button" data-addrow>${A.icon('plus')}Split into another container</button>
+        <p class="note" data-hint style="margin:6px 0 10px"></p>${area('Note', 'note', rec.note, 'rows="2"')}`,
+      onSubmit: async d => {
+        if (!rows.length || rows.some(r => !(r.ml > 0))) { toast('Say how many ml went into each container.'); throw new Error('ml'); }
+        let no = nextNo();
+        const into = [];
+        for (const r of rows) {
+          if (r.c.startsWith('new:')) { const c = await save({ type: 'milk', no: no++, place: r.c.slice(4), moves: [], thrown: [], note: '' }); into.push({ c: c.id, ml: r.ml }); }
+          else into.push({ c: r.c, ml: r.ml });
+        }
+        return save({ ...rec, type: 'pump', at: fromInput(d.at), minutes: d.minutes ? Number(d.minutes) : null, side: d.side, into, note: d.note.trim() });
+      },
+      onRemove: () => save({ id: rec.id, deleted: true }),
+    });
+    portionRows(dlg, rows, choices, () => {
+      const total = rows.reduce((s, r) => s + (r.ml || 0), 0), n = nextNo(), news = rows.filter(r => r.c.startsWith('new:')).length;
+      dlg.querySelector('[data-hint]').textContent = `${total} ml in all.${news ? ` New container${news > 1 ? 's get' : ' gets'} #${n}${news > 1 ? `–${n + news - 1}` : ''}: write it on.` : ''}${rows.some(r => !r.c.startsWith('new:')) ? ' Cool fresh milk in the fridge before adding it to cold milk.' : ''}`;
+    });
+  }
+
+  function milkDialog(c) {
+    const l = milkLedger().get(c.id); if (!l) return;
+    const moves = { room: [['fridge', 'Into the fridge'], ['freezer', 'Into the freezer']], fridge: [['freezer', 'Into the freezer']], freezer: [['thawed', 'Thaw it (in the fridge)']], thawed: [] }[c.place] || [];
+    const dlg = dialog({
+      title: `Container #${c.no}`,
+      body: `<p class="note" style="margin:0 0 10px">${l.left} ml left of ${l.filled} pumped${l.at ? ` on ${fmtDateTime(l.at)}` : ''}${l.used ? `, ${l.used} ml given in bottles` : ''}${l.thrown ? `, ${l.thrown} ml thrown` : ''}. ${PLACE[c.place][0].toUpperCase() + PLACE[c.place].slice(1)}${l.until ? `, keeps until ${fmtDateTime(l.until)} (${untilText(l.until)})` : ''}.${(c.moves || []).length ? ` Moved: ${c.moves.map(m => `${PLACE[m.to]} ${fmtDateTime(m.at)}`).join(', ')}.` : ''}</p>
+        ${moves.length ? `<div class="row" style="flex-wrap:wrap;margin-bottom:10px">${moves.map(([to, label]) => `<button class="btn" type="button" data-move="${to}">${A.icon(to === 'freezer' ? 'snow' : 'milk')}${label}</button>`).join('')}</div>` : ''}
+        ${l.left ? `<div class="portion"><label class="field ml"><span>Throw away (ml)</span><input type="number" name="throwMl" min="1" max="${l.left}" value="${l.left}" inputmode="numeric"></label><button class="btn btn-danger" type="button" data-throw>${A.icon('trash')}Throw away</button></div>` : ''}
+        <div class="fields-2">${field('Number', 'no', 'number', c.no, 'min="1" required inputmode="numeric"')}${field('Note', 'note', 'text', c.note)}</div>`,
+      onSubmit: d => save({ ...c, no: Number(d.no), note: d.note.trim() }),
+    });
+    dlg.addEventListener('click', async e => {
+      const mv = e.target.closest('[data-move]'), th = e.target.closest('[data-throw]');
+      try {
+        if (mv) { await save({ ...c, place: mv.dataset.move, moves: [...(c.moves || []), { at: new Date().toISOString(), to: mv.dataset.move }] }); dlg.close(); }
+        if (th) { const n = Number(dlg.querySelector('[name=throwMl]').value); if (!(n > 0)) return; await save({ ...c, thrown: [...(c.thrown || []), { at: new Date().toISOString(), ml: Math.min(n, l.left) }] }); dlg.close(); }
+      } catch { /* the toast said why */ }
+    });
+  }
+
+  // The bottle: what goes in, from which containers; then a timer like a breastfeed.
+  const bottleChoices = keep => () => [...usable().map(l => [l.c.id, `${containerLabel(l)}, ${untilText(l.until)}`]), ...keep.filter(id => !usable().some(l => l.c.id === id)).map(id => [id, `#${noOf(id)}`]), ['', 'Not from the stock']];
+  function fillRows(want) {
+    const rows = []; let need = want;
+    for (const l of usable()) { if (need <= 0) break; const take = Math.min(l.left, need); rows.push({ c: l.c.id, ml: take }); need -= take; }
+    return rows.length ? rows : [{ c: '', ml: want }];
+  }
+  const usualBottle = () => { const b = feeds().find(f => isBottle(f) && f.ml); return b ? b.ml : 90; };
+  const bottleBody = (label = 'From') => `<div data-rows data-label="${label}"></div><button class="btn btn-ghost" type="button" data-addrow>${A.icon('plus')}From another container too</button><p class="note" data-hint style="margin:6px 0 10px"></p>`;
+  const bottleHint = (dlg, rows) => () => { dlg.querySelector('[data-hint]').textContent = `${rows.reduce((s, r) => s + (r.ml || 0), 0)} ml in the bottle.${usable().length ? '' : ' Nothing in the fridge to take from.'}`; };
+  const rowsOk = rows => { if (!rows.length || rows.some(r => !(r.ml > 0))) { toast('Say how many ml.'); throw new Error('ml'); } };
+  const fromRows = rows => ({ ml: rows.reduce((s, r) => s + r.ml, 0), from: rows.filter(r => r.c).map(r => ({ c: r.c, ml: r.ml })) });
+  function bottleStart() {
+    if (running()) return;
+    const rows = fillRows(usualBottle());
+    const dlg = dialog({ title: 'A bottle', submit: 'Start', body: bottleBody(),
+      onSubmit: () => { rowsOk(rows); return save({ type: 'feed', side: 'bottle', ...fromRows(rows), drunk: null, start: new Date().toISOString(), end: null, note: '' }); } });
+    portionRows(dlg, rows, bottleChoices([]), bottleHint(dlg, rows));
+  }
+  function bottleStop(f) {
+    const now = new Date().toISOString();
+    const stop = drunk => save({ ...f, end: now, drunk, pauses: pausesOf(f).map(p => (p.end ? p : { ...p, end: now })) });
+    if (f.ml == null) return stop(null);
+    dialog({ title: 'How much did she drink?', submit: 'Stop the bottle',
+      body: `${field(`Drunk, of ${f.ml} ml`, 'drunk', 'number', f.ml, `min="0" max="${f.ml}" step="5" required inputmode="numeric"`)}<p class="note" style="margin:0">What she left is counted as thrown away.</p>`,
+      onSubmit: d => stop(Math.min(f.ml, Number(d.drunk))) });
   }
 
   function journalView() {
@@ -517,13 +697,23 @@
 
   function feedDialog(rec) {
     const isNew = !rec;
-    rec = rec || { side: lastDone() && lastDone().side === 'left' ? 'right' : 'left', start: new Date(Date.now() - 15 * 60000).toISOString(), end: new Date().toISOString(), note: '' };
-    dialog({
+    rec = rec || { side: lastBreast() && lastBreast().side === 'left' ? 'right' : 'left', start: new Date(Date.now() - 15 * 60000).toISOString(), end: new Date().toISOString(), note: '' };
+    // A bottle's containers and amounts; a bottle without a stock record keeps its ml on one free line.
+    const rows = isBottle(rec) ? ((rec.from || []).length ? rec.from.map(p => ({ ...p })) : [{ c: '', ml: rec.ml ?? null }]) : fillRows(usualBottle());
+    const dlg = dialog({
       title: isNew ? 'A past feed' : 'This feed', remove: isNew ? null : 'Delete this feed',
-      body: `${select(switchesOf(rec).length ? 'Side at the end' : 'Side', 'side', [['left', 'Left'], ['right', 'Right'], ['both', 'Both sides']], rec.side)}${switchesOf(rec).length ? `<p class="note" style="margin:-4px 0 10px">${esc(sidesText(rec))}, switched at ${switchesOf(rec).map(w => fmtTime(w.at)).join(', ')}. Changing the side forgets the switches.</p>` : ''}<div class="fields-2">${field('Started', 'start', 'datetime-local', toInput(rec.start), 'required')}${field('Ended', 'end', 'datetime-local', rec.end ? toInput(rec.end) : '', rec.end ? '' : 'placeholder="still going"')}</div>${area('Note', 'note', rec.note, 'rows="2"')}`,
-      onSubmit: d => save({ ...rec, type: 'feed', side: d.side, switches: d.side === rec.side ? switchesOf(rec) : [], start: fromInput(d.start), end: fromInput(d.end), note: d.note.trim() }),
+      body: `${select(switchesOf(rec).length ? 'Side at the end' : 'Side', 'side', [['left', 'Left'], ['right', 'Right'], ['both', 'Both sides'], ['bottle', 'Bottle']], rec.side)}<div data-bottle ${isBottle(rec) ? '' : 'hidden'}>${bottleBody('In the bottle, from')}${field('She drank (ml), empty if all', 'drunk', 'number', rec.drunk ?? '', 'min="0" max="2000" step="5" inputmode="numeric"')}</div>${switchesOf(rec).length ? `<p class="note" style="margin:-4px 0 10px">${esc(sidesText(rec))}, switched at ${switchesOf(rec).map(w => fmtTime(w.at)).join(', ')}. Changing the side forgets the switches.</p>` : ''}<div class="fields-2">${field('Started', 'start', 'datetime-local', toInput(rec.start), 'required')}${field('Ended', 'end', 'datetime-local', rec.end ? toInput(rec.end) : '', rec.end ? '' : 'placeholder="still going"')}</div>${area('Note', 'note', rec.note, 'rows="2"')}`,
+      onSubmit: d => {
+        const bottle = d.side === 'bottle' ? (rowsOk(rows), { ...fromRows(rows), drunk: d.drunk === '' ? null : Number(d.drunk) }) : {};
+        const { ml: _m, drunk: _d, from: _f, ...plain } = rec;
+        return save({ ...plain, type: 'feed', side: d.side, ...bottle, switches: d.side === rec.side ? switchesOf(rec) : [], start: fromInput(d.start), end: fromInput(d.end), note: d.note.trim() });
+      },
       onRemove: () => save({ id: rec.id, deleted: true }),
     });
+    portionRows(dlg, rows, bottleChoices(rows.map(r => r.c).filter(Boolean)), bottleHint(dlg, rows));
+    const box = dlg.querySelector('[data-bottle]'), sideSel = dlg.querySelector('[name=side]');
+    const showBottle = () => { box.hidden = sideSel.value !== 'bottle'; box.querySelectorAll('input,select').forEach(el => { el.disabled = box.hidden; }); };
+    sideSel.addEventListener('change', showBottle); showBottle();
   }
   function careDialog(rec) {
     const isNew = !rec;
@@ -635,11 +825,15 @@
     lang(b) { state.lang = b.dataset.lang; store.set('maia-lang', state.lang); render(); },
     async logout() { try { await post('/api/logout', {}); } catch { /* the cookie goes anyway */ } if (state.socket) { state.socket.disconnect(); state.socket = null; } state.role = null; state.records = new Map(); state.gateError = ''; state.me = null; state.seenBefore = undefined; location.hash = ''; render(); },
     'start-feed': b => save({ type: 'feed', side: b.dataset.side, start: new Date().toISOString(), end: null, note: '' }),
-    'stop-feed': b => { const f = state.records.get(b.dataset.id); if (!f) return; const now = new Date().toISOString(); save({ ...f, end: now, pauses: pausesOf(f).map(p => (p.end ? p : { ...p, end: now })) }); },
+    'start-bottle': () => bottleStart(),
+    'add-pump': () => pumpDialog(null),
+    'edit-pump': b => pumpDialog(state.records.get(b.dataset.id)),
+    'edit-milk': b => { const c = state.records.get(b.dataset.id); if (c) milkDialog(c); },
+    'stop-feed': b => { const f = state.records.get(b.dataset.id); if (!f) return; if (isBottle(f)) return bottleStop(f); const now = new Date().toISOString(); save({ ...f, end: now, pauses: pausesOf(f).map(p => (p.end ? p : { ...p, end: now })) }); },
     'pause-feed': b => { const f = state.records.get(b.dataset.id); if (f && !f.end && !isPaused(f)) save({ ...f, pauses: [...pausesOf(f), { start: new Date().toISOString(), end: null }] }); },
     'continue-feed': b => { const f = state.records.get(b.dataset.id); if (!f || !f.end || running()) return; save({ ...f, end: null, pauses: [...pausesOf(f), { start: f.end, end: new Date().toISOString() }] }); },
     'resume-feed': b => { const f = state.records.get(b.dataset.id); if (f && isPaused(f)) { const now = new Date().toISOString(); save({ ...f, pauses: pausesOf(f).map(p => (p.end ? p : { ...p, end: now })) }); } },
-    'switch-side': b => { const f = state.records.get(b.dataset.id); if (!f || f.end || f.side === 'both') return; const to = other(f.side); save({ ...f, side: to, switches: [...switchesOf(f), { at: new Date().toISOString(), to }] }); },
+    'switch-side': b => { const f = state.records.get(b.dataset.id); if (!f || f.end || f.side === 'both' || isBottle(f)) return; const to = other(f.side); save({ ...f, side: to, switches: [...switchesOf(f), { at: new Date().toISOString(), to }] }); },
     'add-feed': () => feedDialog(null),
     'edit-feed': b => feedDialog(state.records.get(b.dataset.id)),
     vitamin() { const v = vitaminToday(); return v ? save({ id: v.id, deleted: true }) : save({ type: 'care', kind: 'vitamin', name: 'Vitamin D', dose: '', at: new Date().toISOString(), note: '' }); },
@@ -694,7 +888,7 @@
   app.addEventListener('change', event => {
     const form = event.target.closest('[data-form="reminders"]');
     if (!form) return;
-    pushSettings({ vitamin: form.vitamin.checked, vitaminAt: form.vitaminAt.value || '10:00', appointments: form.appointments.checked, longFeed: form.longFeed.checked, noFeed: form.noFeed.checked, journal: form.journal.checked });
+    pushSettings({ vitamin: form.vitamin.checked, vitaminAt: form.vitaminAt.value || '10:00', appointments: form.appointments.checked, longFeed: form.longFeed.checked, noFeed: form.noFeed.checked, milk: form.milk.checked, journal: form.journal.checked });
   });
   app.addEventListener('click', event => {
     const b = event.target.closest('[data-action]');
@@ -735,6 +929,6 @@
   window.addEventListener('scroll', () => { if (tipFor) hideTip(); }, { passive: true });
   app.addEventListener('scroll', e => { const g = e.target.classList && e.target.classList.contains('slides') && e.target.closest('[data-gallery]'); if (g) galleryMark(g); }, { capture: true, passive: true });
   window.addEventListener('hashchange', render);
-  window.MaiaApp = { state, render, save, feeds, feedMs, activeSpans, sidedSpans, running, journal, news, cares, appointments, elapsed, duration, ago, push };
+  window.MaiaApp = { state, milkLedger, stock, usable, render, save, feeds, feedMs, activeSpans, sidedSpans, running, journal, news, cares, appointments, elapsed, duration, ago, push };
   boot();
 })();

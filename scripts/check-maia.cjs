@@ -45,6 +45,14 @@ async function unit() {
   assert.equal(Maia.SHAPES.journal({ on: '7 nov', weight: '3500' }).weight, null, 'numbers must be numbers');
   assert.deepEqual(Maia.SHAPES.feed({ start: '2026-11-07T10:00:00Z', pauses: [{ start: '2026-11-07T10:05:00Z', end: null }, { start: 'nope' }, 'x'] }).pauses, [{ start: '2026-11-07T10:05:00.000Z', end: null }], 'a feed keeps its pauses, an open one included');
   assert.deepEqual(Maia.SHAPES.feed({ start: '2026-11-07T10:00:00Z', side: 'right', switches: [{ at: '2026-11-07T10:10:00Z', to: 'right' }, { at: '2026-11-07T10:20:00Z', to: 'both' }, 'x'] }).switches, [{ at: '2026-11-07T10:10:00.000Z', to: 'right' }], 'a feed keeps its side switches');
+  // Milk: a bottle keeps what was in it and where it came from; a breastfeed keeps none of that.
+  const bottle = Maia.SHAPES.feed({ side: 'bottle', ml: 90.4, drunk: 70, from: [{ c: 'aaaaaaaa', ml: 60 }, { c: 'bad', ml: 30 }, { c: 'bbbbbbbb', ml: 'x' }], start: '2026-11-07T10:00:00Z' });
+  assert.equal(bottle.side, 'bottle'); assert.equal(bottle.ml, 90); assert.equal(bottle.drunk, 70); assert.deepEqual(bottle.from, [{ c: 'aaaaaaaa', ml: 60 }]);
+  assert.equal('ml' in Maia.SHAPES.feed({ side: 'left', ml: 90 }), false, 'a breastfeed has no ml');
+  assert.equal(Maia.SHAPES.feed({ side: 'bottle' }).drunk, null, 'not told yet: all of it');
+  assert.deepEqual(Maia.SHAPES.pump({ at: '2026-11-07T10:00:00Z', minutes: 20, side: 'up', into: [{ c: 'aaaaaaaa', ml: 120 }] }), { at: '2026-11-07T10:00:00.000Z', minutes: 20, side: 'both', into: [{ c: 'aaaaaaaa', ml: 120 }], note: '' });
+  const box = Maia.SHAPES.milk({ no: 12.2, place: 'cellar', moves: [{ at: '2026-11-07T11:00:00Z', to: 'freezer' }, { at: 'x', to: 'fridge' }], thrown: [{ at: '2026-11-07T12:00:00Z', ml: 20 }] });
+  assert.equal(box.no, 12); assert.equal(box.place, 'fridge'); assert.equal(box.moves.length, 1); assert.equal(box.thrown[0].ml, 20);
   // The cookie: signed, with a role and an expiry; a changed byte is nobody.
   const secrets = tmp() + '/s.json';
   fs.writeFileSync(secrets, JSON.stringify({ parents: 'parents-word', family: 'family-word', cookieSecret: 'c'.repeat(32) }));
@@ -127,6 +135,12 @@ async function watch() {
     assert.equal(sum.running.active, 4 * 60, 'an open pause stops the clock'); assert.equal(sum.running.paused, true);
     assert.equal(sum.running.first, 'left'); assert.equal(sum.running.sideSince, Date.parse('2026-11-07T11:02:00Z') / 1000);
     assert.deepEqual(sum.running.turns, [2 * 60], 'the switch came two minutes into the feed');
+    // A bottle: the watch can stop it but not switch it, and it says nothing of the next breast.
+    s.put({ id: 'gggggggg', type: 'feed', side: 'right', start: '2026-11-07T11:00:00Z', end: '2026-11-07T11:20:00Z' });
+    s.put({ id: 'kkkkkkkk', type: 'feed', side: 'bottle', ml: 90, start: '2026-11-07T12:00:00Z', end: null });
+    assert.equal(Maia.watchSummary(s, Date.parse('2026-11-07T12:05:00Z')).next, 'left', 'the next breast follows the last breastfeed');
+    assert.equal(Maia.watchAction(s, 'switch', 'kkkkkkkk').status, 409, 'no side to switch on a bottle');
+    assert.ok(Maia.watchAction(s, 'stop', 'kkkkkkkk').rec.end, 'a bottle stops from the watch');
     // No token in the secrets: the watch is off, and wrong tokens count as failed logins.
     fs.writeFileSync(secrets, JSON.stringify({ parents: 'parents-word', family: 'family-word', cookieSecret: 'c'.repeat(32) }));
     assert.equal((await ask('GET')).status, 503);
@@ -138,6 +152,20 @@ async function watch() {
 
 // The reminders: what the planner says is due, once each, in her time zone.
 async function reminders() {
+  {
+    // Milk: a container warns once, six hours before its four days in the fridge are up; one emptied by a bottle does not.
+    const recs = new Map(), add = r => recs.set(r.id, r);
+    add({ id: 'm1', type: 'milk', no: 1, place: 'fridge', moves: [], thrown: [] });
+    add({ id: 'm2', type: 'milk', no: 2, place: 'fridge', moves: [], thrown: [] });
+    add({ id: 'p1', type: 'pump', at: '2026-11-01T10:00:00Z', into: [{ c: 'm1', ml: 100 }, { c: 'm2', ml: 50 }] });
+    add({ id: 'f1', type: 'feed', side: 'bottle', ml: 50, from: [{ c: 'm2', ml: 50 }], start: '2026-11-02T10:00:00Z', end: '2026-11-02T10:10:00Z' });
+    const subs = [{ id: 'a', role: 'parents', settings: Push.shapeSettings({ noFeed: false }) }];
+    assert.equal(Push.plan({ records: recs, subscriptions: subs, now: Date.parse('2026-11-05T03:00:00Z') }).filter(r => r.key.startsWith('milk')).length, 0, 'not yet');
+    const due = Push.plan({ records: recs, subscriptions: subs, now: Date.parse('2026-11-05T05:00:00Z') }).filter(r => r.key.startsWith('milk'));
+    assert.deepEqual(due.map(r => r.key), ['milk:m1:fridge']); assert.match(due[0].body, /100 ml in the fridge, keeps until 11:00/);
+    add({ id: 'm1', type: 'milk', no: 1, place: 'freezer', moves: [{ at: '2026-11-03T10:00:00Z', to: 'freezer' }], thrown: [] });
+    assert.equal(Push.plan({ records: recs, subscriptions: subs, now: Date.parse('2026-11-05T05:00:00Z') }).filter(r => r.key.startsWith('milk')).length, 0, 'frozen, it keeps four months');
+  }
   const T = s => Date.parse(s);
   const records = list => new Map(list.map(r => [r.id, r]));
   const phone = (id, settings = {}) => ({ id, role: 'parents', endpoint: `https://push.example/${id}`, keys: { p256dh: 'p', auth: 'a' }, settings: Push.shapeSettings(settings) });
@@ -291,7 +319,7 @@ async function browser() {
     await page.waitForFunction(() => document.querySelector('.gate .error').textContent.includes('not the word'));
     await page.fill('input[name=password]', secrets.parents); await page.click('.gate button[type=submit]');
     await page.waitForSelector('#view-today');
-    assert.equal(await page.locator('.tabs a').count(), 5);
+    assert.equal(await page.locator('.tabs a').count(), 6);
     assert.equal(await page.evaluate(() => [...document.querySelectorAll('.tabs a svg')].filter(s => !s.firstElementChild).length), 0, 'every tab has its drawing');
     assert.equal(await page.locator('h1').textContent(), 'Maïa');
     await page.waitForSelector('[data-action=push-on]', { timeout: 5000 });
@@ -331,7 +359,7 @@ async function browser() {
     assert.match(await mood(page), /mood-happy/, 'a heart when the other phone stops the feed');
     await page.waitForFunction(() => document.querySelector('[data-perch] svg').classList.contains('mood-sleep'), null, { timeout: 4000 });
     assert.equal(await page.locator('[data-perch] .z').count(), 3, 'asleep after a feed, with z\'s');
-    assert.match(await page.locator('#view-today .note').first().textContent(), /Last feed just now: right, 0 min\. Next, left\./);
+    assert.match(await page.locator('#view-today .note').first().textContent(), /Last feed just now: right, 0 min\. Next breast, left\./);
     assert.equal(await page.locator('[data-action=start-feed][data-side=left]').getAttribute('class'), 'btn btn-big btn-primary', 'the other side is suggested');
     // Stopped too early: the last feed can be continued, from either phone; the gap becomes a pause.
     await other.waitForSelector('[data-action=continue-feed]', { timeout: 5000 });
@@ -436,7 +464,7 @@ async function browser() {
     await parentsLink.goto(`${base}/?key=${secrets.parents}`); await parentsLink.waitForSelector('[data-form=login]');
     assert.equal(new URL(parentsLink.url()).search, '', 'the parents password never works in a link');
     await page.goto(shared); await page.waitForSelector('.tabs');
-    assert.equal(await page.locator('.tabs a').count(), 5, 'a parent opening the link stays a parent');
+    assert.equal(await page.locator('.tabs a').count(), 6, 'a parent opening the link stays a parent');
     await page.click('a[href="#news"]'); await page.waitForSelector('#view-news');
     assert.equal(await family.evaluate(() => fetch('/api/family-link').then(r => r.status)), 403, 'the family cannot read the link');
     // Live for the family too: a second post appears without a reload.
@@ -562,9 +590,46 @@ async function browser() {
     assert.equal(await page.evaluate(() => window.MaiaApp.feeds().length), feedsBefore + 1, 'a switch is not a new feed');
     assert.deepEqual(await page.evaluate(() => window.MaiaApp.running().switches.map(w => w.to)), ['right'], 'the server keeps the switch');
     await page.click('[data-action=stop-feed]'); await page.waitForSelector('[data-action=start-feed]');
-    assert.match(await page.locator('#view-today .note').first().textContent(), /: left → right, .*Next, left\./, 'the next side follows the side she ended on');
+    assert.match(await page.locator('#view-today .note').first().textContent(), /: left → right, .*Next breast, left\./, 'the next side follows the side she ended on');
     const t1 = Date.parse('2026-11-07T10:00:00Z'), mm = 60000;
     assert.deepEqual(await page.evaluate(f => window.MaiaApp.sidedSpans(f), { side: 'right', start: new Date(t1).toISOString(), end: new Date(t1 + 30 * mm).toISOString(), switches: [{ at: new Date(t1 + 12 * mm).toISOString(), to: 'right' }], pauses: [{ start: new Date(t1 + 10 * mm).toISOString(), end: new Date(t1 + 14 * mm).toISOString() }] }), [[t1, t1 + 10 * mm, 'left'], [t1 + 14 * mm, t1 + 30 * mm, 'right']], 'the strip colours each side, pauses left out');
+
+    // Milk: a pumping into a new container, a bottle from it, what she left thrown, the stock and the next breast unchanged.
+    await page.click('a[href="#milk"]'); await page.waitForSelector('#view-milk');
+    await page.click('[data-action=add-pump]'); await page.waitForSelector('dialog [data-rows] select');
+    await page.fill('dialog input[name=minutes]', '20');
+    await page.fill('dialog [data-k=ml]', '120');
+    assert.match(await page.locator('dialog [data-hint]').textContent(), /120 ml in all\. New container gets #1/);
+    await page.click('dialog button[type=submit]'); await page.waitForSelector('.milk-stock');
+    assert.match(await page.locator('.milk-stock').textContent(), /#1120 ml · fridge.*4 days left|#1.*120 ml · fridge/);
+    await page.click('a[href="#today"]'); await page.waitForSelector('[data-action=start-bottle]');
+    await page.click('[data-action=start-bottle]'); await page.waitForSelector('dialog [data-rows] select');
+    assert.match(await page.locator('dialog [data-rows] select').inputValue(), /^[a-f0-9]{16}$/, 'the bottle is filled from the container');
+    assert.equal(await page.locator('dialog [data-k=ml]').inputValue(), '90', 'a first bottle is 90 ml');
+    await page.click('dialog button[type=submit]');
+    await page.waitForFunction(() => document.querySelector('#feed-now').textContent === 'Feeding, bottle');
+    assert.match(await page.locator('.timer small').textContent(), /90 ml from #1/);
+    assert.equal(await page.locator('[data-action=switch-side]').count(), 0, 'no side to switch on a bottle');
+    await page.click('[data-action=stop-feed]'); await page.waitForSelector('dialog input[name=drunk]');
+    await page.fill('dialog input[name=drunk]', '70'); await page.click('dialog button[type=submit]');
+    await page.waitForSelector('[data-action=start-bottle]');
+    assert.match(await page.locator('#view-today .note').first().textContent(), /Bottle, 70 of 90 ml.*Next breast, left\./, 'a bottle leaves the next breast as it was');
+    assert.match(await page.locator('[aria-label=Today]').textContent(), /70 mlby bottle/);
+    await page.click('a[href="#milk"]'); await page.waitForSelector('#view-milk');
+    assert.match(await page.locator('.milk-stock').textContent(), /30 ml of 120/);
+    assert.match(await page.locator('#milk-days').locator('..').textContent(), /120 mlpumped today70 mldrunk by bottle20 mlthrown away/);
+    // Into the freezer, then thawed; then the rest thrown, and the container leaves the stock.
+    await page.click('[data-action=edit-milk]'); await page.click('dialog [data-move=freezer]');
+    await page.waitForFunction(() => document.querySelector('.milk-stock').textContent.includes('freezer'));
+    await page.click('[data-action=edit-milk]'); await page.click('dialog [data-move=thawed]');
+    await page.waitForFunction(() => /thawed.*h left/.test(document.querySelector('.milk-stock').textContent));
+    await page.click('[data-action=edit-milk]'); await page.click('dialog [data-throw]');
+    await page.waitForFunction(() => !document.querySelector('.milk-stock'));
+    assert.match(await page.locator('#milk-days').locator('..').textContent(), /50 mlthrown away/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the milk tab fits the phone');
+    await page.click('a[href="#feeds"]'); await page.waitForSelector('#view-feeds');
+    assert.ok(await page.locator('.feed-mark.side-bottle').count() >= 1, 'the bottle is on the strip');
+    assert.match(await page.locator('.rhythm-stats').textContent(), /70 mlby bottle/);
 
     // Leaving clears the cookie.
     await page.click('[data-action=logout]'); await page.waitForSelector('[data-form=login]');

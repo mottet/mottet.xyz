@@ -20,6 +20,7 @@ module Pal {
     const LEFT = 0x2F7A38;
     const RIGHT = 0x5E8EE2;
     const BOTH = 0xBF8628;
+    const BOTTLE = 0xB384C6;
 
     // The colours the feed strips use for each side.
     function side(s) as Number {
@@ -28,6 +29,9 @@ module Pal {
         }
         if ("right".equals(s)) {
             return RIGHT;
+        }
+        if ("bottle".equals(s)) {
+            return BOTTLE;
         }
         return BOTH;
     }

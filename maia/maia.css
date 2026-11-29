@@ -5,7 +5,7 @@
 @font-face { font-family: 'Cormorant Garamond'; font-style: italic; font-weight: 400; font-display: swap; src: url('/assets/fonts/cormorant-garamond-italic.woff2') format('woff2'); }
 
 :root {
-  --side-left: #2f6a35; --side-right: #3f74c9; --side-both: #d4952e; /* validated against the card, light */
+  --side-left: #2f6a35; --side-right: #3f74c9; --side-both: #d4952e; --side-bottle: #8b5a9e; /* validated against the card, light */
   --paper: #f4efe2; --paper-2: #ebe3d0; --card: #faf6ec; --ink: #2b2a22; --ink-2: #5d5a4c; --ink-3: #8b8676;
   --moss: #4f6b45; --moss-2: #6e8a5e; --leaf: #9fb77a; --bark: #6b4e2e; --bark-2: #a98a5d; --blush: #d9a48c; --sun: #f1d28a; --sun-core: #fff3cf;
   --line: #d9cfb6; --danger: #a8503c; --focus: #2f5d8a;
@@ -15,7 +15,7 @@
   color-scheme: light;
 }
 html[data-theme="night"] {
-  --side-left: #2f7a38; --side-right: #5e8ee2; --side-both: #bf8628; /* validated against the card, dark */
+  --side-left: #2f7a38; --side-right: #5e8ee2; --side-both: #bf8628; --side-bottle: #b384c6; /* validated against the card, dark */
   --paper: #141c17; --paper-2: #0f1512; --card: #1d2820; --ink: #ece5d3; --ink-2: #c3bba6; --ink-3: #8f897a;
   --moss: #86a673; --moss-2: #6c8a5c; --leaf: #5f7a4c; --bark: #c49c69; --bark-2: #8a6d45; --blush: #c98f78; --sun: #e9e4cf; --sun-core: #fffbe8;
   --line: #34433a; --danger: #d27a64; --focus: #8fb7e3;
@@ -147,7 +147,7 @@ html[data-theme="night"] .segment button[aria-pressed="true"] { color: #0f1512; 
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 16px; color: var(--ink-2); margin: 0 0 8px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }
-.side-left { background: var(--side-left); } .side-right { background: var(--side-right); } .side-both { background: var(--side-both); }
+.side-left { background: var(--side-left); } .side-right { background: var(--side-right); } .side-both { background: var(--side-both); } .side-bottle { background: var(--side-bottle); }
 .strips { display: grid; gap: 6px; }
 .strip { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 8px; }
 .strip-day { font-size: 15px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -316,3 +316,21 @@ dialog .actions .btn-danger { margin-right: auto; }
 .cal-day.given.is-today { box-shadow: 0 0 0 2px var(--card) inset; }
 .cal-day:disabled { opacity: .35; cursor: default; }
 .cal-day .times { font-size: 15px; font-weight: 600; line-height: 20px; margin-top: 1px; }
+
+/* Milk: containers to use first, the rows of a pumping or a bottle, the week's table. */
+.list .no { min-width: 48px; font-family: Federo, serif; color: var(--bark); }
+.list .of { color: var(--ink-3); font-size: 16px; }
+.list .keep { font-size: 16px; text-align: right; }
+.list .keep.soon { color: var(--danger); }
+.list .keep.expired { color: var(--danger); font-weight: 700; text-decoration: line-through; }
+.portion { display: flex; gap: 8px; align-items: flex-end; }
+.portion .field { flex: 1; min-width: 0; }
+.portion .field.ml { flex: 0 0 96px; }
+.portion select { width: 100%; }
+.milk-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.milk-table th, .milk-table td { padding: 6px 4px; text-align: right; border-top: 1px solid var(--line); }
+.milk-table th:first-child { text-align: left; font-weight: 400; color: var(--ink-2); }
+.milk-table thead th { border-top: 0; font-family: Federo, serif; font-weight: 400; color: var(--bark); font-size: 16px; }
+.tabs a { min-width: 0; }
+.start-row > .btn-big { min-width: 0; flex-direction: column; gap: 2px; padding: 6px 4px; font-size: 21px; }
+.start-row > .btn-big .icon { width: 28px; height: 28px; }

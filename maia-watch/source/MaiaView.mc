@@ -160,7 +160,7 @@ class MaiaView extends WatchUi.View {
         if (run["paused"] as Boolean) {
             return [["resume", "Resume", Pal.MOSS, true, Pal.PAPER], ["stop", "Stop", Pal.BARK, true, Pal.PAPER]];
         }
-        if ("both".equals(run["side"])) {
+        if ("both".equals(run["side"]) || "bottle".equals(run["side"])) {
             return [["stop", "Stop", Pal.BARK, true, Pal.PAPER]];
         }
         // Switch is outlined in the colour of the side it goes to.
@@ -175,7 +175,7 @@ class MaiaView extends WatchUi.View {
             return [["start-left", "Start left"], ["start-right", "Start right"], ["recent", "Last 5 feeds"], ["refresh", "Refresh"]];
         }
         var out = [];
-        if (!"both".equals(run["side"])) {
+        if (!"both".equals(run["side"]) && !"bottle".equals(run["side"])) {
             out.add(["switch", "Switch side"]);
         }
         out.add((run["paused"] as Boolean) ? ["resume", "Resume"] : ["pause", "Pause"]);

@@ -67,6 +67,9 @@ module Fmt {
         if ("right".equals(side)) {
             return "R";
         }
+        if ("bottle".equals(side)) {
+            return "B";
+        }
         return "L+R";
     }
 
@@ -76,6 +79,9 @@ module Fmt {
         }
         if ("right".equals(side)) {
             return "Right";
+        }
+        if ("bottle".equals(side)) {
+            return "Bottle";
         }
         return "Both";
     }

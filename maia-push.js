@@ -18,14 +18,18 @@ const NO_FEED_GIVE_UP_MS = 12 * HOUR;    // and silence after this: nobody is lo
 const VITAMIN_AGAIN_MS = 3 * HOUR;       // a second nudge if the drops are still not given
 const EVE_MINUTES = 19 * 60;             // the evening-before note for an appointment
 const SENT_KEEP_MS = 3 * 86400000;
+// Milk in the stock: how long it keeps where it is (as on the page, maia/maia.js),
+// and how early to warn before that.
+const MILK_KEEP = { room: 4 * HOUR, fridge: 4 * 86400000, thawed: 24 * HOUR, freezerMonths: 4 };
+const MILK_WARN = { room: HOUR, fridge: 6 * HOUR, thawed: 6 * HOUR, freezer: 7 * 86400000 };
 const TICK_MS = 30000;
 
-const DEFAULTS = { vitamin: true, vitaminAt: '10:00', appointments: true, longFeed: true, noFeed: true, journal: true };
+const DEFAULTS = { vitamin: true, vitaminAt: '10:00', appointments: true, longFeed: true, noFeed: true, milk: true, journal: true };
 
 const shapeSettings = s => {
   const o = { ...DEFAULTS };
   if (!s || typeof s !== 'object') return o;
-  for (const k of ['vitamin', 'appointments', 'longFeed', 'noFeed', 'journal']) if (typeof s[k] === 'boolean') o[k] = s[k];
+  for (const k of ['vitamin', 'appointments', 'longFeed', 'noFeed', 'milk', 'journal']) if (typeof s[k] === 'boolean') o[k] = s[k];
   if (typeof s.vitaminAt === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.vitaminAt)) o.vitaminAt = s.vitaminAt;
   return o;
 };
@@ -47,7 +51,23 @@ const dayBefore = day => { const [y, m, d] = day.split('-').map(Number); return 
 const hhmm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const clock = (timeZone, at) => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at));
 const spell = ms => { const m = Math.round(ms / MINUTE); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`; };
-const side = f => (f.side === 'both' ? 'both sides' : `the ${f.side} side`);
+const side = f => (f.side === 'both' ? 'both sides' : f.side === 'bottle' ? 'a bottle' : `the ${f.side} side`);
+// Each container with milk left: how much, and until when it keeps.
+function milkStock(live) {
+  const out = new Map(live.filter(r => r.type === 'milk').map(c => [c.id, { c, left: -(c.thrown || []).reduce((s, t) => s + (t.ml || 0), 0), at: null }]));
+  for (const p of live) if (p.type === 'pump') for (const x of p.into || []) { const l = out.get(x.c); if (l) { l.left += x.ml || 0; if (!l.at || p.at < l.at) l.at = p.at; } }
+  for (const f of live) if (f.type === 'feed' && f.side === 'bottle') for (const x of f.from || []) { const l = out.get(x.c); if (l) l.left -= x.ml || 0; }
+  const res = [];
+  for (const l of out.values()) {
+    if (l.left <= 0 || !l.at) continue;
+    let until;
+    if (l.c.place === 'thawed') { const t = (l.c.moves || []).find(m => m.to === 'thawed'); until = Date.parse(t ? t.at : l.at) + MILK_KEEP.thawed; }
+    else if (l.c.place === 'freezer') { const d = new Date(l.at); d.setMonth(d.getMonth() + MILK_KEEP.freezerMonths); until = d.getTime(); }
+    else until = Date.parse(l.at) + (MILK_KEEP[l.c.place] || MILK_KEEP.fridge);
+    res.push({ ...l, until });
+  }
+  return res;
+}
 
 // What is due now. Pure: records in, reminders out, nothing sent and nothing
 // remembered here. `sent` holds the keys already delivered.
@@ -97,6 +117,13 @@ function plan({ records, subscriptions, now = Date.now(), sent = {}, timezone = 
         due(`nofeed:${last.id}:${n}`, s => s.settings.noFeed, { title: 'No feed for a while', body: `Last one ended ${spell(gap)} ago, ${side(last)} at ${clock(timezone, last.end)}.`, url: '/#today', tag: 'feed' });
       }
     }
+  }
+
+  // Milk: once per container and place, a while before it stops keeping.
+  for (const l of milkStock(live)) {
+    if (now < l.until - (MILK_WARN[l.c.place] || 6 * HOUR) || now > l.until + HOUR) continue;
+    const where = { room: 'out of the fridge', fridge: 'in the fridge', thawed: 'thawed', freezer: 'in the freezer' }[l.c.place] || '';
+    due(`milk:${l.c.id}:${l.c.place}`, s => s.settings.milk, { title: `Milk #${l.c.no}`, body: `${l.left} ml ${where}, ${now >= l.until ? 'past its time since' : 'keeps until'} ${clock(timezone, l.until)}${l.until - now > 20 * HOUR ? ` on ${new Intl.DateTimeFormat('en-GB', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(l.until))}` : ''}.`, url: '/#milk', tag: `milk-${l.c.id}` });
   }
   return out;
 }
@@ -173,6 +200,7 @@ module.exports = function createPush({ dir, store, timezone = 'Europe/Paris', se
 };
 
 module.exports.plan = plan;
+module.exports.milkStock = milkStock;
 module.exports.DEFAULTS = DEFAULTS;
 module.exports.shapeSettings = shapeSettings;
 module.exports.journalMessage = journalMessage;

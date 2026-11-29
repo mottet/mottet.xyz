@@ -15,7 +15,10 @@ const createPush = require('./maia-push.js');
 const FACTS = { born: '2026-11-04T20:44:00+01:00', weight: 3500, height: 49, timezone: 'Europe/Paris' };
 const HOSTS = new Set(['maia.mottet.xyz', 'maia.localhost'].concat((process.env.MAIA_HOSTS || '').split(',').filter(Boolean)));
 const ROLES = ['parents', 'family'];
-const TYPES = ['feed', 'care', 'appointment', 'journal', 'news', 'photo', 'reaction'];
+const TYPES = ['feed', 'care', 'appointment', 'journal', 'news', 'photo', 'reaction', 'pump', 'milk'];
+// Where a container of pumped milk can be: out, in the fridge, in the freezer,
+// or thawed (in the fridge, never frozen again). The rules live on the page.
+const PLACES = ['room', 'fridge', 'freezer', 'thawed'];
 // The reactions a news post can get. A phone gives each at most once.
 const EMOJI = ['❤️', '🥰', '😂', '🥹', '👏', '🎉'];
 const COOKIE = 'maia';
@@ -104,15 +107,24 @@ const iso = v => (typeof v === 'string' && !Number.isNaN(Date.parse(v))) ? new D
 const day = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : null;
 const num = v => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
 const ids = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && ID.test(x)).slice(0, 12) : [];
+const ml = v => { const n = num(v); return n === null ? null : Math.max(0, Math.min(2000, Math.round(n))); };
+// Millilitres taken from (or put into) containers of milk: [{c: container id, ml}].
+const portions = v => Array.isArray(v) ? v.slice(0, 8).map(p => ({ c: p && typeof p.c === 'string' && ID.test(p.c) ? p.c : null, ml: ml(p && p.ml) })).filter(p => p.c && p.ml !== null) : [];
 
 // What each type keeps of a record the phone sends. Anything else is dropped.
 const SHAPES = {
-  feed: r => ({ side: ['left', 'right', 'both'].includes(r.side) ? r.side : 'left', start: iso(r.start) || new Date().toISOString(), end: iso(r.end), note: str(r.note, 500), pauses: Array.isArray(r.pauses) ? r.pauses.slice(0, 30).map(p => ({ start: iso(p && p.start), end: iso(p && p.end) })).filter(p => p.start) : [], switches: Array.isArray(r.switches) ? r.switches.slice(0, 30).map(x => ({ at: iso(x && x.at), to: x && ['left', 'right'].includes(x.to) ? x.to : null })).filter(x => x.at && x.to) : [] }),
+  // A bottle is a feed too, with what was in it (`ml`), what she drank (`drunk`,
+  // null until known: all of it) and the containers it came from (`from`).
+  feed: r => ({ side: ['left', 'right', 'both', 'bottle'].includes(r.side) ? r.side : 'left', ...(r.side === 'bottle' ? { ml: ml(r.ml), drunk: ml(r.drunk), from: portions(r.from) } : {}), start: iso(r.start) || new Date().toISOString(), end: iso(r.end), note: str(r.note, 500), pauses: Array.isArray(r.pauses) ? r.pauses.slice(0, 30).map(p => ({ start: iso(p && p.start), end: iso(p && p.end) })).filter(p => p.start) : [], switches: Array.isArray(r.switches) ? r.switches.slice(0, 30).map(x => ({ at: iso(x && x.at), to: x && ['left', 'right'].includes(x.to) ? x.to : null })).filter(x => x.at && x.to) : [] }),
   care: r => ({ kind: r.kind === 'medicine' ? 'medicine' : 'vitamin', name: str(r.name, 80) || 'Vitamin D', dose: str(r.dose, 80), at: iso(r.at) || new Date().toISOString(), note: str(r.note, 500) }),
   appointment: r => ({ title: str(r.title, 120), at: iso(r.at), place: str(r.place, 120), note: str(r.note, 1000), done: Boolean(r.done) }),
   journal: r => ({ on: day(r.on) || new Date().toISOString().slice(0, 10), title: str(r.title, 120), text: str(r.text, 8000), photos: ids(r.photos), weight: num(r.weight), height: num(r.height), head: num(r.head) }),
   news: r => ({ on: day(r.on) || new Date().toISOString().slice(0, 10), title: text3(r.title, 120), text: text3(r.text, 8000), photos: ids(r.photos) }),
   photo: r => ({ audience: r.audience === 'family' ? 'family' : 'parents' }),
+  // A pumping session, and the containers its milk went into.
+  pump: r => ({ at: iso(r.at) || new Date().toISOString(), minutes: ml(r.minutes), side: ['left', 'right', 'both'].includes(r.side) ? r.side : 'both', into: portions(r.into), note: str(r.note, 500) }),
+  // A numbered container: where it is, when it moved, what was thrown out of it.
+  milk: r => ({ no: Math.max(1, Math.min(99999, Math.round(num(r.no) || 1))), place: PLACES.includes(r.place) ? r.place : 'fridge', moves: Array.isArray(r.moves) ? r.moves.slice(0, 10).map(m => ({ at: iso(m && m.at), to: m && PLACES.includes(m.to) ? m.to : null })).filter(m => m.at && m.to) : [], thrown: Array.isArray(r.thrown) ? r.thrown.slice(0, 10).map(t => ({ at: iso(t && t.at), ml: ml(t && t.ml) })).filter(t => t.at && t.ml !== null) : [], note: str(r.note, 500) }),
 };
 
 // ---- the watch's view of the feeds ------------------------------------------
@@ -145,7 +157,8 @@ function watchSummary(store, now = Date.now()) {
     recent: feeds.filter(f => f.end).slice(0, 5).map(f => ({ ...brief(f), end: secs(f.end) })),
     // The side to offer first, as on the phone: the other one from where the
     // last feed ended, or either (null) after none or one on both sides.
-    next: last && last.side !== 'both' ? otherSide(last.side) : null,
+    // Bottles say nothing about which breast is next.
+    next: (b => (b && b.side !== 'both' ? otherSide(b.side) : null))(feeds.find(f => f.end && f.side !== 'bottle')),
   };
 }
 // One button press from the watch: the record to write, or why not. `feed` is
@@ -166,6 +179,7 @@ function watchAction(store, action, seen, now = new Date()) {
   if (action === 'pause') return isPaused(run) ? { status: 409, error: 'Already paused.' } : { rec: { ...run, pauses: [...pausesOf(run), { start: at, end: null }] } };
   if (action === 'resume') return isPaused(run) ? { rec: { ...run, pauses: closePauses() } } : { status: 409, error: 'Not paused.' };
   if (run.side === 'both') return { status: 409, error: 'This feed is on both sides.' };
+  if (run.side === 'bottle') return { status: 409, error: 'This feed is a bottle.' };
   const to = otherSide(run.side);
   return { rec: { ...run, side: to, switches: [...switchesOf(run), { at, to }] } };
 }
@@ -399,6 +413,7 @@ module.exports.FACTS = FACTS;
 module.exports.openStore = openStore;
 module.exports.forFamily = forFamily;
 module.exports.SHAPES = SHAPES;
+module.exports.PLACES = PLACES;
 module.exports.sign = sign;
 module.exports.EMOJI = EMOJI;
 module.exports.watchSummary = watchSummary;
