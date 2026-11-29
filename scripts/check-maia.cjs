@@ -617,7 +617,7 @@ async function browser() {
     assert.match(await page.locator('[aria-label=Today]').textContent(), /70 mlby bottle/);
     await page.click('a[href="#milk"]'); await page.waitForSelector('#view-milk');
     assert.match(await page.locator('.milk-stock').textContent(), /30 ml of 120/);
-    assert.match(await page.locator('#milk-days').locator('..').textContent(), /120 mlpumped today70 mldrunk by bottle20 mlthrown away/);
+    assert.match(await page.locator('#milk-days').locator('..').textContent(), /120 mlpumped today70 mlper bottle, on average20 mlthrown away/);
     // Into the freezer, then thawed; then the rest thrown, and the container leaves the stock.
     await page.click('[data-action=edit-milk]'); await page.click('dialog [data-move=freezer]');
     await page.waitForFunction(() => document.querySelector('.milk-stock').textContent.includes('freezer'));

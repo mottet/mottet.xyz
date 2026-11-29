@@ -461,6 +461,10 @@
     const days = Array.from({ length: 7 }, (_, i) => localDay(Date.now() - i * MILK_DAY)).filter(d => d >= first);
     const now = today();
     const groups = groupByDay(pumps(), 'at');
+    // What she drinks per bottle: the bottles of the last three days, or the last five if that is more.
+    const done = feeds().filter(f => isBottle(f) && f.end);
+    const lately = done.filter(f => Date.parse(f.start) > since), sample = lately.length >= 5 ? lately : done.slice(0, 5);
+    const perBottle = sample.length ? sample.reduce((s, f) => s + drunkOf(f), 0) / sample.length : null;
     return `<h2>Milk</h2>
       <div class="row"><button class="btn btn-big btn-primary" type="button" data-action="add-pump">${A.icon('milk')}Log a pumping</button></div>
       <section class="card" aria-labelledby="stock-title"><h2 id="stock-title" style="margin:0 0 8px">Stock</h2>
@@ -470,7 +474,7 @@
       ${st.length ? `<div class="day-head"><span>Use first</span><small>oldest on top</small></div>
         <ul class="list card wrap milk-stock" style="padding:4px 16px">${st.map(l => `<li><button class="rowbtn" type="button" data-action="edit-milk" data-id="${l.c.id}">${A.icon(l.c.place === 'freezer' ? 'snow' : 'milk')}<span class="when no">#${l.c.no}</span><span class="what">${l.left} ml${l.left !== l.filled ? ` <span class="of">of ${l.filled}</span>` : ''} · ${PLACE[l.c.place]}<small>pumped ${l.at ? fmtDateTime(l.at) : '?'}${l.until ? ` · until ${fmtDateTime(l.until)}` : ''}${l.c.note ? ` · ${esc(l.c.note)}` : ''}</small></span><span class="amount keep${untilClass(l.until)}">${untilText(l.until)}</span></button></li>`).join('')}</ul>` : ''}
       <section class="card" aria-labelledby="milk-days"><h2 id="milk-days" style="margin:0 0 8px">Day by day</h2>
-        <div class="stat-row">${stat(`${pumpedOn(now)} ml`, 'pumped today')}${stat(`${drunkOn(now)} ml`, 'drunk by bottle')}${stat(`${thrownOn(now)} ml`, 'thrown away')}</div>
+        <div class="stat-row">${stat(`${pumpedOn(now)} ml`, 'pumped today')}${stat(perBottle == null ? '–' : `${Math.round(perBottle)} ml`, 'per bottle, on average')}${stat(`${thrownOn(now)} ml`, 'thrown away')}</div>
         <table class="milk-table"><thead><tr><th scope="col">Day</th><th scope="col">Pumped</th><th scope="col">Drunk</th><th scope="col">Thrown</th></tr></thead>
           <tbody>${days.map(d => `<tr><th scope="row">${d === now ? 'Today' : new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' }).format(new Date(`${d}T12:00:00`))}</th><td>${pumpedOn(d)}</td><td>${drunkOn(d)}</td><td>${thrownOn(d)}</td></tr>`).join('')}</tbody></table>
         <p class="note" style="margin:6px 0 0;font-size:16px">In ml. Thrown counts what was left in bottles too.</p>
