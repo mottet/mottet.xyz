@@ -1,0 +1,4 @@
+# The milk app; it shares ../shared and ../shared-resources with the widget and the face.
+project.manifest = manifest.xml
+base.sourcePath = source;../shared
+base.resourcePath = resources;../shared-resources

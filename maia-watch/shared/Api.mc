@@ -36,6 +36,28 @@ module Api {
         }, callback);
     }
 
+    // The milk app's summary (GET /api/watch/milk), or with `glance` only its
+    // totals, the milk to use first and any feed running.
+    function milkFetch(glance as Boolean, callback as Method) as Void {
+        Communications.makeWebRequest(url() + "/milk", glance ? { "glance" => 1 } : null, {
+            :method => Communications.HTTP_REQUEST_METHOD_GET,
+            :headers => { "Authorization" => "Bearer " + token() },
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        }, callback);
+    }
+
+    // A milk action: { action: pump | move | throw | bottle | stop-bottle, ... }.
+    function milkSend(body as Dictionary, callback as Method) as Void {
+        Communications.makeWebRequest(url() + "/milk", body, {
+            :method => Communications.HTTP_REQUEST_METHOD_POST,
+            :headers => {
+                "Authorization" => "Bearer " + token(),
+                "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON
+            },
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        }, callback);
+    }
+
     // `feed` is the running feed the screen showed, so the site can refuse a
     // switch or stop meant for a feed that has changed since on a phone.
     function send(action as String, feed as String?, callback as Method) as Void {

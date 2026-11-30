@@ -1,8 +1,9 @@
 # Maïa on the watch
 
-Two Connect IQ apps for the Garmin Venu 2 (and 2S, 2 Plus): a widget that
-shows the last feed and starts, switches, pauses and stops one, and a watch
-face with the time and the feed. It talks to
+Three Connect IQ apps for the Garmin Venu 2 (and 2S, 2 Plus): a widget that
+shows the last feed and starts, switches, pauses and stops one, a watch face
+with the time and the feed, and a milk widget for the pumped milk and the
+bottles. It talks to
 `maia.mottet.xyz/api/watch` (see `../maia-server.js`); the feed rules live on
 the server, so a feed started on the watch is the same record a phone writes
 and shows up at once on both phones, in the strips and in the reminders.
@@ -50,6 +51,29 @@ and shows up at once on both phones, in the strips and in the reminders.
   minute so the AMOLED screen does not burn in. It cannot start or stop a
   feed: swipe to the widget for that.
 
+- **Maïa milk** (`milk/`, a second widget): the glance says `Milk` over
+  `390 ml · #4 2 h left` (the stock, and the container to use first, in sun
+  in its last twelve hours) or `Bottle · 6 min`. The full screen shows the ml
+  in stock, how many containers and where (`Fridge 280 · Thawed 150`), the
+  milk to use first, then **Give** (a bottle) / **Add** (a pumping):
+  - *Add*: the ml pumped (-50 -10 +10 +50, or swipe), then into a new
+    container in the fridge, the freezer or kept out, or into one pumped
+    today that is still out or in the fridge. The site numbers a new one and
+    the screen says `Write #5 on it`.
+  - *Give*: the ml in it (the last bottle's to start with, with what she
+    drinks per bottle on average under the title, counted as on the Milk tab); the site fills
+    it from the oldest milk that is not frozen and not past its time, as the
+    phone does, and says `From #4 #2`. Its clock runs on the screen with
+    **Stop**, which asks what she drank (what she left counts as thrown).
+    Give is grey while a breastfeed runs.
+  - *Stock* (swipe up, or the menu): every container, soonest to expire
+    first, with its place and time left; one opens to move it (out → fridge
+    or freezer, fridge → freezer, freezer → thawed) or to throw all of it
+    (after a confirmation) or some of it away.
+
+  It writes the same pumpings, containers and bottles as the Milk tab, so
+  they show on both phones at once.
+
 A Switch or Stop carries the id of the feed the screen showed; if a phone has
 started or stopped a feed since, the site refuses it and the screen shows the
 fresh state instead.
@@ -88,8 +112,8 @@ token.
    MAIA_WATCH_TOKEN=$(cat .watch-token) sh build.sh   # or: sh build.sh run / run-face, for the simulator
    ```
 
-   It writes `bin/maia.prg` (the widget) and `bin/maia-face.prg` (the watch
-   face). The two share `shared/` (the site, the cache, the words, the
+   It writes `bin/maia.prg` (the widget), `bin/maia-face.prg` (the watch
+   face) and `bin/maia-milk.prg` (the milk widget). The three share `shared/` (the site, the cache, the words, the
    colours and drawings) and `shared-resources/` (pictures, settings and the
    token). `.watch-token` (gitignored) keeps this checkout's copy of the token; the
    same value goes in `.maia-secrets.json` on the server. For the simulator,
@@ -98,12 +122,12 @@ token.
 
    `shared-resources/settings/properties.xml` (gitignored) is written from
    `properties.xml.template` with the token.
-4. Sideload: plug the watch in by USB and copy `bin/maia.prg` and
-   `bin/maia-face.prg` to `GARMIN/APPS/` on it, then unplug. On a Mac use Garmin Express or
+4. Sideload: plug the watch in by USB and copy `bin/maia.prg`,
+   `bin/maia-face.prg` and `bin/maia-milk.prg` to `GARMIN/APPS/` on it, then unplug. On a Mac use Garmin Express or
    [OpenMTP](https://openmtp.ganeshrvel.com/); on Linux the watch mounts over
    MTP (`gio mount -li`, or the file manager).
 5. On the watch, swipe up to the glances, add Maïa from **Edit**, and open it
-   once: that registers the background refresh. For the face, hold the screen
+   once: that registers the background refresh. Add *Maïa milk* the same way. For the face, hold the screen
    (or Settings › Watch Face) and choose *Maïa face*; its first summary comes
    within five minutes.
 
@@ -136,6 +160,22 @@ node art/build-art.cjs
   (`by: "parents"`, `via: "watch"`), tells both phones live and answers with
   the summary; 409 with the summary and a message when it does not fit (a feed
   already running, none to stop, or the feed changed on a phone).
+
+- `GET /api/watch/milk`: `{ ok, now, total, count, usable, places, usual,
+  next, soon, stock, joinable, running }`: ml in stock, containers, ml a
+  bottle may take, ml per place, the last bottle's ml, what she drinks per
+  bottle on average (`average`, over `averageOf` bottles), the next container
+  number, the container to use first `{ no, place, left, until }`, up to 24
+  containers `{ id, no, place, left, until, moves }` soonest first, up to four
+  a pumping may join, and any feed running (a bottle with `ml` and `from`, the
+  numbers it came from). `?glance=1` keeps only `total`, `usable`, `soon` and
+  `running`.
+- `POST /api/watch/milk` with `{ "action": "pump", "ml", "into": "new:fridge" |
+  "new:freezer" | "new:room" | "<container id>" }`, `{ "action": "move", "c",
+  "to" }`, `{ "action": "throw", "c", "ml" }`, `{ "action": "bottle", "ml" }`
+  or `{ "action": "stop-bottle", "feed", "drunk" }` writes the records
+  (`via: "watch"`) and answers with the summary and `said`, a few words for
+  the screen; 409 with a message when it does not fit.
 
 Check it from a terminal:
 

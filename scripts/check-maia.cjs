@@ -81,7 +81,95 @@ async function unit() {
   assert.match(I.t('fr', 'born', { date: '4 novembre 2026', time: '20:44' }), /Née le 4 novembre 2026 à 20:44/);
   await reminders();
   await watch();
-  console.log('PASS unit: the store, record shapes, the cookie, her age, the three languages, the reminders and the watch');
+  await watchMilk();
+  console.log('PASS unit: the store, record shapes, the cookie, her age, the three languages, the reminders, the watch and its milk');
+}
+
+// The watch's milk app: the stock as the Milk tab counts it, pumping into a
+// new or recent container, moving and throwing, and a bottle filled from the
+// oldest usable milk that asks what she drank when it stops.
+async function watchMilk() {
+  const token = 'w'.repeat(32);
+  const secrets = tmp() + '/s.json';
+  fs.writeFileSync(secrets, JSON.stringify({ parents: 'parents-word', family: 'family-word', cookieSecret: 'c'.repeat(32), watch: token }));
+  const site = Maia({ dir: tmp(), secrets, send: async () => {}, log: () => {} });
+  const seen = [];
+  site.attach({ of: () => ({ use() {}, on() {}, to: room => ({ emit: (ev, rec) => seen.push(`${room}:${rec.type}`) }) }) });
+  site.push.stop();
+  const app = express(); app.use(site.middleware);
+  const server = await new Promise(r => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const ask = (method, body, auth = `Bearer ${token}`) => fetch(base + '/api/watch/milk', { method, headers: { host: 'maia.localhost', 'content-type': 'application/json', ...(auth ? { authorization: auth } : {}) }, body: body && JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json() }));
+  try {
+    assert.equal((await ask('GET', null, null)).status, 401, 'no token, no milk');
+    let r = await ask('GET');
+    assert.equal(r.status, 200); assert.equal(r.body.total, 0); assert.equal(r.body.next, 1); assert.equal(r.body.usual, 90); assert.deepEqual(r.body.stock, []);
+    assert.equal(r.body.average, null, 'no bottle yet, no average');
+    assert.equal((await ask('POST', { action: 'pump', ml: 0, into: 'new:fridge' })).status, 400, 'no ml, no pumping');
+    assert.equal((await ask('POST', { action: 'pump', ml: 100, into: 'new:cellar' })).status, 400);
+    r = await ask('POST', { action: 'pump', ml: 120, into: 'new:fridge' });
+    assert.equal(r.status, 200); assert.equal(r.body.said, 'Write #1 on it'); assert.equal(r.body.total, 120); assert.equal(r.body.next, 2);
+    const one = r.body.stock[0];
+    assert.equal(one.no, 1); assert.equal(one.place, 'fridge'); assert.equal(one.left, 120); assert.deepEqual(one.moves, ['freezer']);
+    assert.ok(Math.abs(one.until - (r.body.now + 4 * 86400)) <= 1, 'four days in the fridge');
+    assert.deepEqual(r.body.joinable.map(j => j.no), [1], 'fresh milk may join it today');
+    const c1 = site.store.records.get(one.id);
+    assert.equal(c1.type, 'milk'); assert.equal(c1.via, 'watch'); assert.equal(c1.by, 'parents');
+    assert.deepEqual(seen, ['parents:milk', 'parents:pump'], 'the phones hear of both, the family of neither');
+    r = await ask('POST', { action: 'pump', ml: 40, into: one.id });
+    assert.equal(r.body.said, 'Into #1'); assert.equal(r.body.stock[0].left, 160); assert.equal(r.body.count, 1);
+    assert.equal((await ask('POST', { action: 'pump', ml: 40, into: 'aaaaaaaabbbbbbbb' })).status, 409, 'an unknown container takes nothing');
+    r = await ask('POST', { action: 'pump', ml: 200, into: 'new:freezer' });
+    const two = r.body.stock.find(l => l.no === 2);
+    assert.equal(two.place, 'freezer'); assert.deepEqual(two.moves, ['thawed']); assert.equal(r.body.usable, 160, 'frozen milk is not for a bottle');
+    assert.deepEqual(r.body.places, { fridge: 160, freezer: 200 });
+    assert.equal(r.body.stock[0].no, 1, 'the soonest to expire comes first');
+    assert.deepEqual([r.body.soon.no, r.body.soon.left], [1, 160], 'frozen milk is never the one to use first');
+    // Moving and throwing.
+    assert.equal((await ask('POST', { action: 'move', c: one.id, to: 'thawed' })).status, 409, 'fridge milk is not thawed');
+    r = await ask('POST', { action: 'move', c: two.id, to: 'thawed' });
+    assert.equal(r.body.stock.find(l => l.no === 2).place, 'thawed'); assert.equal(r.body.usable, 360);
+    assert.equal(r.body.stock[0].no, 2, 'thawed milk keeps a day: it comes first now');
+    assert.equal(site.store.records.get(two.id).moves[0].to, 'thawed');
+    r = await ask('POST', { action: 'throw', c: two.id, ml: 500 });
+    assert.equal(r.body.said, '200 ml thrown', 'no more than is in it'); assert.equal(r.body.total, 160); assert.equal(r.body.stock.length, 1, 'an empty container leaves the list');
+    assert.equal((await ask('POST', { action: 'throw', c: two.id, ml: 10 })).status, 409, 'nothing left to throw');
+    // A bottle, filled from the stock, with what the stock lacked on top.
+    r = await ask('POST', { action: 'pump', ml: 30, into: 'new:room' });
+    assert.equal(r.body.stock[0].no, 3, 'milk kept out goes first: four hours');
+    r = await ask('POST', { action: 'bottle', ml: 200 });
+    assert.equal(r.body.said, 'From #3 #1 + 10 ml');
+    assert.equal(r.body.running.side, 'bottle'); assert.equal(r.body.running.ml, 200); assert.deepEqual(r.body.running.from, [3, 1]);
+    assert.equal(r.body.total, 0, 'the bottle took it all'); assert.deepEqual(r.body.joinable, []); assert.equal(r.body.soon, null);
+    const glance = await fetch(base + '/api/watch/milk?glance=1', { headers: { host: 'maia.localhost', authorization: `Bearer ${token}` } }).then(x => x.json());
+    assert.deepEqual(Object.keys(glance).sort(), ['now', 'ok', 'running', 'soon', 'total', 'usable'], 'the glance gets no list'); assert.equal(glance.running.ml, 200);
+    const bottle = site.store.records.get(r.body.running.id);
+    assert.deepEqual(bottle.from.map(p => p.ml), [30, 160]); assert.equal(bottle.drunk, null); assert.equal(bottle.via, 'watch');
+    assert.equal((await ask('POST', { action: 'bottle', ml: 90 })).status, 409, 'one feed at a time');
+    assert.equal((await ask('POST', { action: 'stop-bottle', feed: 'someotherfeed', drunk: 50 })).status, 409, 'a stale screen stops nothing');
+    r = await ask('POST', { action: 'stop-bottle', feed: bottle.id, drunk: 250 });
+    assert.equal(r.body.said, '200 ml drunk', 'no more than was in it'); assert.equal(r.body.running, null); assert.equal(r.body.usual, 200);
+    assert.equal(site.store.records.get(bottle.id).drunk, 200); assert.ok(site.store.records.get(bottle.id).end);
+    assert.equal(r.body.average, 200); assert.equal(r.body.averageOf, 1);
+    r = await ask('POST', { action: 'bottle', ml: 120 });
+    r = await ask('POST', { action: 'stop-bottle', feed: r.body.running.id, drunk: 90 });
+    assert.equal(r.body.average, 145, 'what she drank, not what was in them'); assert.equal(r.body.averageOf, 2); assert.equal(r.body.usual, 120);
+    assert.equal((await ask('POST', { action: 'stop-bottle', drunk: 10 })).status, 409, 'no bottle to stop');
+    // A breastfeed running keeps the bottle off, and the summary says so.
+    await fetch(base + '/api/watch', { method: 'POST', headers: { host: 'maia.localhost', 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'start-left' }) });
+    r = await ask('GET');
+    assert.equal(r.body.running.side, 'left'); assert.equal('ml' in r.body.running, false);
+    assert.equal((await ask('POST', { action: 'bottle', ml: 90 })).status, 409);
+    assert.equal((await ask('POST', { action: 'stop-bottle' })).status, 409, 'a breastfeed is not stopped as a bottle');
+    assert.equal((await ask('POST', { action: 'dance' })).status, 400);
+    // Expired milk stays in the list, but no bottle takes from it.
+    const s = Maia.openStore(tmp());
+    s.put({ id: 'mmmmmmmm', type: 'milk', no: 7, place: 'room', moves: [], thrown: [] });
+    s.put({ id: 'pppppppp', type: 'pump', at: '2026-11-07T08:00:00Z', into: [{ c: 'mmmmmmmm', ml: 50 }] });
+    const old = Maia.milkSummary(s, Date.parse('2026-11-07T13:00:00Z'));
+    assert.equal(old.total, 50); assert.equal(old.usable, 0); assert.deepEqual(old.joinable.map(j => j.no), [7]);
+    assert.equal(Maia.milkAction(s, { action: 'bottle', ml: 60 }, new Date('2026-11-07T13:00:00Z')).recs[0].from.length, 0, 'past its time: not from the stock');
+  } finally { server.close(); }
 }
 
 // The watch: a token, a summary in Unix seconds, and button presses that

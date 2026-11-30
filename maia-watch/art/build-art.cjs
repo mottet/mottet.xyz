@@ -9,13 +9,15 @@
 // tit_sleep, tit_awake, tit_rest and tit_happy are 120 px squares whose feet
 // touch y = 113 at x = 62 (Art.TIT_FEET_* in Art.mc); branch is 416 x 150 and
 // the tit perches at (208, 119) on it; sprig sits under the list's title;
-// launcher_icon is the 70 px app icon.
+// launcher_icon is the 70 px app icon; milk_icon the milk app's, in
+// milk/resources/drawables.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
 const OUT = path.join(__dirname, '..', 'shared-resources', 'drawables');
+const MILK_OUT = path.join(__dirname, '..', 'milk', 'resources', 'drawables');
 const CHROME = process.env.CHROME || 'google-chrome';
 
 // The site's dark theme (maia/maia.css).
@@ -74,18 +76,29 @@ const sprig = () => ({ w: 160, h: 32, svg: `<svg xmlns="http://www.w3.org/2000/s
 // fills the 70 px square the Venu 2 asks for.
 const icon = () => ({ w: 70, h: 70, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="70" height="70" viewBox="-25.3 -22 48 48">${tit('awake')}</svg>` });
 
+// The milk app's icon: the site's bottle (A.icon('bottle')), its milk in cream
+// up to the second mark and the tit's blue for the teat, on transparency.
+const milkIcon = () => ({ w: 70, h: 70, out: MILK_OUT, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="70" height="70" viewBox="5 1.5 14 21">
+  <path d="M8.5 11.5h7V20a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1Z" fill="${C.white}"/>
+  <path d="M10 3h4v2.5h-4Z" fill="${C.cap}"/>
+  <g fill="none" stroke="${C.bark}" stroke-width=".9" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M10 3h4v2.5l1.5 2V20a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V7.5l1.5-2Z"/><path d="M8.5 11h3M8.5 14.5h3"/>
+  </g>
+</svg>` });
+
 const ART = {
+  milk_icon: milkIcon(),
   launcher_icon: icon(),
   tit_sleep: titSvg('sleep'), tit_awake: titSvg('awake'), tit_rest: titSvg('rest'), tit_happy: titSvg('happy'),
   branch: branch(), sprig: sprig(),
 };
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'maia-watch-art-'));
-for (const [name, { w, h, svg }] of Object.entries(ART)) {
+for (const [name, { w, h, svg, out = OUT }] of Object.entries(ART)) {
   const page = path.join(tmp, `${name}.html`);
   fs.writeFileSync(page, `<!doctype html><html><body style="margin:0;background:transparent">${svg}</body></html>`);
   execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--window-size=${w},${h}`,
-    '--default-background-color=00000000', `--screenshot=${path.join(OUT, `${name}.png`)}`, `file://${page}`], { stdio: 'ignore' });
+    '--default-background-color=00000000', `--screenshot=${path.join(out, `${name}.png`)}`, `file://${page}`], { stdio: 'ignore' });
   console.log(`${name}.png ${w}x${h}`);
 }
 fs.rmSync(tmp, { recursive: true, force: true });

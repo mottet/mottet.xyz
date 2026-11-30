@@ -1,0 +1,4 @@
+<drawables>
+    <!-- Made by art/build-art.cjs: the site's bottle icon. -->
+    <bitmap id="MilkIcon" filename="milk_icon.png"/>
+</drawables>

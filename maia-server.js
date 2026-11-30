@@ -184,6 +184,107 @@ function watchAction(store, action, seen, now = new Date()) {
   return { rec: { ...run, side: to, switches: [...switchesOf(run), { at, to }] } };
 }
 
+// ---- the watch's view of the milk -------------------------------------------
+// The Milk tab's rules (maia/maia.js), for the watch's milk app: the stock
+// from maia-push.js's milkStock, oldest first; a bottle filled from what is
+// not frozen and not past its time, oldest first; fresh milk into a new
+// container or one pumped in the last day that is still out or in the fridge.
+const MILK_DAY = 86400000;
+const MILK_MOVES = { room: ['fridge', 'freezer'], fridge: ['freezer'], freezer: ['thawed'], thawed: [] };
+const MILK_SHOWN = 24; // containers in the watch's list, soonest to expire first
+const liveOf = store => [...store.records.values()].filter(r => !r.deleted);
+const milkOf = (store, now) => {
+  const stock = createPush.milkStock(liveOf(store)).sort((a, b) => a.until - b.until);
+  return {
+    stock,
+    usable: stock.filter(l => l.c.place !== 'freezer' && l.until > now),
+    joinable: stock.filter(l => ['room', 'fridge'].includes(l.c.place) && now - Date.parse(l.at) < MILK_DAY).sort((a, b) => b.c.no - a.c.no),
+    nextNo: liveOf(store).filter(r => r.type === 'milk').reduce((m, c) => Math.max(m, c.no || 0), 0) + 1,
+  };
+};
+function milkSummary(store, now = Date.now()) {
+  const { stock, usable, joinable, nextNo } = milkOf(store, now);
+  const feeds = feedsOf(store);
+  const run = feeds.find(f => !f.end);
+  const usual = (feeds.find(f => f.side === 'bottle' && f.ml) || {}).ml || 90;
+  // What she drinks per bottle, as the Milk tab counts it: the bottles of the
+  // last three days, or the last five if that is more.
+  const done = feeds.filter(f => f.side === 'bottle' && f.end);
+  const lately = done.filter(f => Date.parse(f.start) > now - 3 * MILK_DAY), sample = lately.length >= 5 ? lately : done.slice(0, 5);
+  const average = sample.length ? Math.round(sample.reduce((s, f) => s + (f.drunk ?? f.ml ?? 0), 0) / sample.length) : null;
+  const noOf = id => { const c = store.records.get(id); return c && !c.deleted ? c.no : 0; };
+  const sum = list => list.reduce((s, l) => s + l.left, 0);
+  return {
+    ok: true,
+    now: Math.floor(now / 1000),
+    total: sum(stock),
+    count: stock.length,
+    usable: sum(usable),
+    places: Object.fromEntries(PLACES.map(p => [p, sum(stock.filter(l => l.c.place === p))]).filter(([, v]) => v > 0)),
+    usual,
+    average,
+    averageOf: sample.length,
+    next: nextNo,
+    // The milk to use first: the soonest to expire of what a bottle may take.
+    soon: usable[0] ? { no: usable[0].c.no, place: usable[0].c.place, left: usable[0].left, until: Math.floor(usable[0].until / 1000) } : null,
+    stock: stock.slice(0, MILK_SHOWN).map(l => ({ id: l.c.id, no: l.c.no, place: l.c.place, left: l.left, until: Math.floor(l.until / 1000), moves: MILK_MOVES[l.c.place] || [] })),
+    joinable: joinable.slice(0, 4).map(l => ({ id: l.c.id, no: l.c.no, left: l.left })),
+    // Any feed running: a bottle shows its clock, a breastfeed only keeps the bottle button off.
+    running: run ? { id: run.id, side: run.side, start: secs(run.start), active: Math.floor(activeMs(run, now) / 1000), paused: isPaused(run), ...(run.side === 'bottle' ? { ml: run.ml ?? null, from: (run.from || []).map(p => noOf(p.c)) } : {}) } : null,
+  };
+}
+// One milk action from the watch: the records to write and a word to show, or why not.
+function milkAction(store, body, now = new Date()) {
+  const at = now.toISOString(), t = now.getTime();
+  const { stock, usable, joinable, nextNo } = milkOf(store, t);
+  const action = str(body.action, 20), amount = ml(body.ml);
+  const container = id => stock.find(l => l.c.id === id);
+  if (action === 'pump') {
+    if (!(amount > 0)) return { status: 400, error: 'Say how many ml.' };
+    const into = str(body.into, 40);
+    if (into.startsWith('new:')) {
+      const place = into.slice(4);
+      if (!['fridge', 'freezer', 'room'].includes(place)) return { status: 400, error: 'Not a place for milk.' };
+      const c = { id: newId(), type: 'milk', at, ...SHAPES.milk({ no: nextNo, place, moves: [], thrown: [], note: '' }) };
+      return { recs: [c, { id: newId(), type: 'pump', at, ...SHAPES.pump({ at, side: 'both', into: [{ c: c.id, ml: amount }] }) }], said: `Write #${c.no} on it` };
+    }
+    const l = joinable.find(j => j.c.id === into);
+    if (!l) return { status: 409, error: 'That container takes no more.' };
+    return { recs: [{ id: newId(), type: 'pump', at, ...SHAPES.pump({ at, side: 'both', into: [{ c: l.c.id, ml: amount }] }) }], said: `Into #${l.c.no}` };
+  }
+  if (action === 'move' || action === 'throw') {
+    const l = container(str(body.c, 32));
+    if (!l) return { status: 409, error: 'That container is empty or gone.' };
+    if (action === 'move') {
+      const to = str(body.to, 10);
+      if (!(MILK_MOVES[l.c.place] || []).includes(to)) return { status: 409, error: 'It cannot go there.' };
+      return { recs: [{ ...l.c, place: to, moves: [...(l.c.moves || []), { at, to }] }], said: `#${l.c.no} ${{ fridge: 'in the fridge', freezer: 'in the freezer', thawed: 'thawed' }[to]}` };
+    }
+    if (!(amount > 0)) return { status: 400, error: 'Say how many ml.' };
+    const gone = Math.min(amount, l.left);
+    return { recs: [{ ...l.c, thrown: [...(l.c.thrown || []), { at, ml: gone }] }], said: `${gone} ml thrown` };
+  }
+  const run = feedsOf(store).find(f => !f.end);
+  if (action === 'bottle') {
+    if (run) return { status: 409, error: 'A feed is already running.' };
+    if (!(amount > 0)) return { status: 400, error: 'Say how many ml.' };
+    // As the phone fills it: the oldest usable milk first; what the stock lacks is not from it.
+    const from = []; let need = amount;
+    for (const l of usable) { if (need <= 0) break; const take = Math.min(l.left, need); from.push({ c: l.c.id, ml: take }); need -= take; }
+    const rec = { id: newId(), type: 'feed', at, ...SHAPES.feed({ side: 'bottle', ml: amount, drunk: null, from, start: at, end: null }) };
+    const nos = from.map(p => `#${store.records.get(p.c).no}`).join(' ');
+    return { recs: [rec], said: from.length ? `From ${nos}${need > 0 ? ` + ${need} ml` : ''}` : 'Not from the stock' };
+  }
+  if (action === 'stop-bottle') {
+    if (!run || run.side !== 'bottle') return { status: 409, error: 'No bottle is running.' };
+    if (body.feed && body.feed !== run.id) return { status: 409, error: 'The bottle changed on a phone.' };
+    const drunk = ml(body.drunk);
+    const rec = { ...run, end: at, drunk: drunk === null || run.ml == null ? null : Math.min(run.ml, drunk), pauses: pausesOf(run).map(p => (p.end ? p : { ...p, end: at })) };
+    return { recs: [rec], said: rec.drunk === null ? 'Bottle done' : `${rec.drunk} ml drunk` };
+  }
+  return { status: 400, error: 'Unknown action.' };
+}
+
 module.exports = function maia(options = {}) {
   // MAIA_DATA and MAIA_SECRETS let a check run against a folder of its own.
   const dir = options.dir || process.env.MAIA_DATA || path.join(__dirname, 'data', 'maia');
@@ -339,6 +440,23 @@ module.exports = function maia(options = {}) {
     broadcast(rec);
     res.json(watchSummary(store));
   });
+  // The watch's milk app: the stock, pumping into it, moving or throwing a
+  // container, and giving a bottle from it.
+  router.get('/api/watch/milk', (req, res) => {
+    if (!watchOk(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    const sum = milkSummary(store);
+    // The glance has little memory: the totals, the milk to use first and any feed, no list.
+    res.json(req.query.glance ? { ok: true, now: sum.now, total: sum.total, usable: sum.usable, soon: sum.soon, running: sum.running } : sum);
+  });
+  router.post('/api/watch/milk', express.json({ limit: '1kb' }), (req, res) => {
+    if (!watchOk(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    const result = milkAction(store, req.body && typeof req.body === 'object' ? req.body : {});
+    if (result.error) return res.status(result.status).json({ ...milkSummary(store), ok: false, message: result.error });
+    for (const rec of result.recs) broadcast(store.put({ ...rec, by: 'parents', via: 'watch' }));
+    res.json({ ...milkSummary(store), said: result.said });
+  });
 
   // Reminders: each parents' phone leaves its subscription and its choices.
   router.post('/api/push/state', express.json({ limit: '4kb' }), (req, res) => {
@@ -418,3 +536,5 @@ module.exports.sign = sign;
 module.exports.EMOJI = EMOJI;
 module.exports.watchSummary = watchSummary;
 module.exports.watchAction = watchAction;
+module.exports.milkSummary = milkSummary;
+module.exports.milkAction = milkAction;
