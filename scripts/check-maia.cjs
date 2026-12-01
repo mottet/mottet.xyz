@@ -110,7 +110,7 @@ async function watchMilk() {
     r = await ask('POST', { action: 'pump', ml: 120, into: 'new:fridge' });
     assert.equal(r.status, 200); assert.equal(r.body.said, 'Write #1 on it'); assert.equal(r.body.total, 120); assert.equal(r.body.next, 2);
     const one = r.body.stock[0];
-    assert.equal(one.no, 1); assert.equal(one.place, 'fridge'); assert.equal(one.left, 120); assert.deepEqual(one.moves, ['freezer']);
+    assert.equal(one.no, 1); assert.equal(one.place, 'fridge'); assert.equal(one.left, 120); assert.deepEqual(one.moves, ['freezer']); assert.equal(one.out, true, 'it may be taken out');
     assert.ok(Math.abs(one.until - (r.body.now + 4 * 86400)) <= 1, 'four days in the fridge');
     assert.deepEqual(r.body.joinable.map(j => j.no), [1], 'fresh milk may join it today');
     const c1 = site.store.records.get(one.id);
@@ -128,9 +128,22 @@ async function watchMilk() {
     // Moving and throwing.
     assert.equal((await ask('POST', { action: 'move', c: one.id, to: 'thawed' })).status, 409, 'fridge milk is not thawed');
     r = await ask('POST', { action: 'move', c: two.id, to: 'thawed' });
-    assert.equal(r.body.stock.find(l => l.no === 2).place, 'thawed'); assert.equal(r.body.usable, 360);
-    assert.equal(r.body.stock[0].no, 2, 'thawed milk keeps a day: it comes first now');
-    assert.equal(site.store.records.get(two.id).moves[0].to, 'thawed');
+    assert.equal(r.body.said, '#2 thawing');
+    let thawed = r.body.stock.find(l => l.no === 2);
+    assert.equal(thawed.place, 'thawed'); assert.equal(r.body.usable, 160, 'still thawing: not for a bottle yet');
+    assert.ok(Math.abs(thawed.ready - (r.body.now + 12 * 3600)) <= 1, 'ready in twelve hours');
+    assert.ok(Math.abs(thawed.until - (thawed.ready + 24 * 3600)) <= 1, 'then a day in the fridge');
+    assert.deepEqual(thawed.moves, [], 'never frozen again'); assert.equal(thawed.out, true);
+    assert.equal(r.body.stock[0].no, 2, 'thawed milk keeps a day and a half: it comes first now');
+    assert.deepEqual(site.store.records.get(two.id).moves[0], { at: site.store.records.get(two.id).moves[0].at, to: 'thawed', from: 'freezer' });
+    // Taken out, to be warmed: ready now, two hours, and back in nowhere.
+    r = await ask('POST', { action: 'move', c: two.id, to: 'room' });
+    assert.equal(r.body.said, '#2 taken out');
+    thawed = r.body.stock.find(l => l.no === 2);
+    assert.equal(thawed.place, 'room'); assert.equal('ready' in thawed, false); assert.equal(r.body.usable, 360);
+    assert.ok(Math.abs(thawed.until - (r.body.now + 2 * 3600)) <= 1, 'two hours out'); assert.deepEqual(thawed.moves, []); assert.equal('out' in thawed, false);
+    assert.equal((await ask('POST', { action: 'move', c: two.id, to: 'fridge' })).status, 409, 'it does not go back in');
+    assert.deepEqual(r.body.joinable.map(j => j.no), [1], 'milk taken out takes no fresh milk');
     r = await ask('POST', { action: 'throw', c: two.id, ml: 500 });
     assert.equal(r.body.said, '200 ml thrown', 'no more than is in it'); assert.equal(r.body.total, 160); assert.equal(r.body.stock.length, 1, 'an empty container leaves the list');
     assert.equal((await ask('POST', { action: 'throw', c: two.id, ml: 10 })).status, 409, 'nothing left to throw');
@@ -162,6 +175,14 @@ async function watchMilk() {
     assert.equal((await ask('POST', { action: 'bottle', ml: 90 })).status, 409);
     assert.equal((await ask('POST', { action: 'stop-bottle' })).status, 409, 'a breastfeed is not stopped as a bottle');
     assert.equal((await ask('POST', { action: 'dance' })).status, 400);
+    // The keeping rules through the moves: frozen straight out of the freezer, fridge milk taken out late.
+    const times = (c, rest = {}) => Push.milkStock([{ id: 'c', type: 'milk', thrown: [], ...c }, { id: 'p', type: 'pump', at: '2026-11-01T08:00:00Z', into: [{ c: 'c', ml: 50 }], ...rest }])[0];
+    let t = times({ place: 'room', moves: [{ at: '2026-12-01T08:00:00Z', to: 'room', from: 'freezer' }] });
+    assert.ok(t.ready <= Date.parse('2026-12-01T08:00:00Z'), 'ready once out'); assert.equal(t.until, Date.parse('2026-12-01T10:00:00Z'), 'warmed from the freezer: two hours');
+    t = times({ place: 'room', moves: [{ at: '2026-11-05T07:00:00Z', to: 'room', from: 'fridge' }] });
+    assert.equal(t.until, Date.parse('2026-11-05T08:00:00Z'), 'never longer than the fridge would keep it');
+    t = times({ place: 'thawed', moves: [{ at: '2026-11-02T08:00:00Z', to: 'freezer' }, { at: '2026-11-20T20:00:00Z', to: 'thawed' }] });
+    assert.equal(t.ready, Date.parse('2026-11-21T08:00:00Z')); assert.equal(t.until, Date.parse('2026-11-22T08:00:00Z'), 'a move from before `from` was kept');
     // Expired milk stays in the list, but no bottle takes from it.
     const s = Maia.openStore(tmp());
     s.put({ id: 'mmmmmmmm', type: 'milk', no: 7, place: 'room', moves: [], thrown: [] });
@@ -706,12 +727,22 @@ async function browser() {
     await page.click('a[href="#milk"]'); await page.waitForSelector('#view-milk');
     assert.match(await page.locator('.milk-stock').textContent(), /30 ml of 120/);
     assert.match(await page.locator('#milk-days').locator('..').textContent(), /120 mlpumped today70 mlper bottle, on average20 mlthrown away/);
-    // Into the freezer, then thawed; then the rest thrown, and the container leaves the stock.
+    // Into the freezer, then thawing for twelve hours (no bottle takes it), then taken out
+    // to warm: ready now, two hours, back in nowhere; then the rest thrown, and it leaves the stock.
     await page.click('[data-action=edit-milk]'); await page.click('dialog [data-move=freezer]');
     await page.waitForFunction(() => document.querySelector('.milk-stock').textContent.includes('freezer'));
     await page.click('[data-action=edit-milk]'); await page.click('dialog [data-move=thawed]');
-    await page.waitForFunction(() => /thawed.*h left/.test(document.querySelector('.milk-stock').textContent));
-    await page.click('[data-action=edit-milk]'); await page.click('dialog [data-throw]');
+    await page.waitForFunction(() => /thawing.*ready \d\d:\d\d/.test(document.querySelector('.milk-stock').textContent));
+    await page.click('a[href="#today"]'); await page.click('[data-action=start-bottle]'); await page.waitForSelector('dialog [data-hint]');
+    assert.match(await page.locator('dialog [data-hint]').textContent(), /still thawing/, 'thawing milk is not for a bottle');
+    assert.equal(await page.locator('dialog [data-rows] select').inputValue(), '', 'the bottle is not from the stock');
+    await page.click('dialog [data-cancel]'); await page.waitForFunction(() => !document.querySelector('dialog'));
+    await page.click('a[href="#milk"]'); await page.waitForSelector('#view-milk .milk-stock');
+    await page.click('[data-action=edit-milk]'); await page.click('dialog [data-move=room]');
+    await page.waitForFunction(() => /· out.*2 h left/.test(document.querySelector('.milk-stock').textContent));
+    await page.click('[data-action=edit-milk]');
+    assert.equal(await page.locator('dialog [data-move]').count(), 0, 'taken out, it goes back in nowhere');
+    await page.click('dialog [data-throw]');
     await page.waitForFunction(() => !document.querySelector('.milk-stock'));
     assert.match(await page.locator('#milk-days').locator('..').textContent(), /50 mlthrown away/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the milk tab fits the phone');

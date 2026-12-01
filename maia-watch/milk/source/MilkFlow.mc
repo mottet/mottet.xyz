@@ -118,7 +118,7 @@ class MilkFlow {
         }
         for (var i = 0; i < stock.size(); i++) {
             var c = stock[i] as Dictionary;
-            menu.addItem(new WatchUi.MenuItem("#" + c["no"] + " · " + c["left"] + " ml", MilkFmt.placeName(c["place"]) + " · " + MilkFmt.until(c["until"] as Number), i, {}));
+            menu.addItem(new WatchUi.MenuItem("#" + c["no"] + " · " + c["left"] + " ml", MilkFmt.state(c), i, {}));
         }
         var more = model.num("count", 0) - stock.size();
         if (more > 0) {
@@ -137,6 +137,9 @@ class MilkFlow {
         var moves = c["moves"] instanceof Array ? c["moves"] as Array : [];
         for (var i = 0; i < moves.size(); i++) {
             menu.addItem(new WatchUi.MenuItem(MilkFmt.moveLabel(moves[i]), null, "move:" + moves[i], {}));
+        }
+        if (c["out"] == true) {
+            menu.addItem(new WatchUi.MenuItem(MilkFmt.moveLabel("room"), "keeps 2 h, stays out", "move:room", {}));
         }
         menu.addItem(new WatchUi.MenuItem("Throw it all away", c["left"] + " ml", "throw-all", {}));
         menu.addItem(new WatchUi.MenuItem("Throw some away", null, "throw-some", {}));

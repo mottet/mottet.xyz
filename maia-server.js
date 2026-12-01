@@ -17,7 +17,8 @@ const HOSTS = new Set(['maia.mottet.xyz', 'maia.localhost'].concat((process.env.
 const ROLES = ['parents', 'family'];
 const TYPES = ['feed', 'care', 'appointment', 'journal', 'news', 'photo', 'reaction', 'pump', 'milk'];
 // Where a container of pumped milk can be: out, in the fridge, in the freezer,
-// or thawed (in the fridge, never frozen again). The rules live on the page.
+// thawed (in the fridge, never frozen again) or out again after the cold. The
+// rules live on the page and in maia-push.js.
 const PLACES = ['room', 'fridge', 'freezer', 'thawed'];
 // The reactions a news post can get. A phone gives each at most once.
 const EMOJI = ['❤️', '🥰', '😂', '🥹', '👏', '🎉'];
@@ -124,7 +125,7 @@ const SHAPES = {
   // A pumping session, and the containers its milk went into.
   pump: r => ({ at: iso(r.at) || new Date().toISOString(), minutes: ml(r.minutes), side: ['left', 'right', 'both'].includes(r.side) ? r.side : 'both', into: portions(r.into), note: str(r.note, 500) }),
   // A numbered container: where it is, when it moved, what was thrown out of it.
-  milk: r => ({ no: Math.max(1, Math.min(99999, Math.round(num(r.no) || 1))), place: PLACES.includes(r.place) ? r.place : 'fridge', moves: Array.isArray(r.moves) ? r.moves.slice(0, 10).map(m => ({ at: iso(m && m.at), to: m && PLACES.includes(m.to) ? m.to : null })).filter(m => m.at && m.to) : [], thrown: Array.isArray(r.thrown) ? r.thrown.slice(0, 10).map(t => ({ at: iso(t && t.at), ml: ml(t && t.ml) })).filter(t => t.at && t.ml !== null) : [], note: str(r.note, 500) }),
+  milk: r => ({ no: Math.max(1, Math.min(99999, Math.round(num(r.no) || 1))), place: PLACES.includes(r.place) ? r.place : 'fridge', moves: Array.isArray(r.moves) ? r.moves.slice(0, 10).map(m => ({ at: iso(m && m.at), to: m && PLACES.includes(m.to) ? m.to : null, ...(m && PLACES.includes(m.from) ? { from: m.from } : {}) })).filter(m => m.at && m.to) : [], thrown: Array.isArray(r.thrown) ? r.thrown.slice(0, 10).map(t => ({ at: iso(t && t.at), ml: ml(t && t.ml) })).filter(t => t.at && t.ml !== null) : [], note: str(r.note, 500) }),
 };
 
 // ---- the watch's view of the feeds ------------------------------------------
@@ -187,18 +188,19 @@ function watchAction(store, action, seen, now = new Date()) {
 // ---- the watch's view of the milk -------------------------------------------
 // The Milk tab's rules (maia/maia.js), for the watch's milk app: the stock
 // from maia-push.js's milkStock, oldest first; a bottle filled from what is
-// not frozen and not past its time, oldest first; fresh milk into a new
-// container or one pumped in the last day that is still out or in the fridge.
+// not frozen, thawed through and not past its time, oldest first; fresh milk
+// into a new container or one pumped in the last day that is still out (never
+// taken out of the cold) or in the fridge.
 const MILK_DAY = 86400000;
-const MILK_MOVES = { room: ['fridge', 'freezer'], fridge: ['freezer'], freezer: ['thawed'], thawed: [] };
+const MILK_SAID = { fridge: 'in the fridge', freezer: 'in the freezer', thawed: 'thawing', room: 'taken out' };
 const MILK_SHOWN = 24; // containers in the watch's list, soonest to expire first
 const liveOf = store => [...store.records.values()].filter(r => !r.deleted);
 const milkOf = (store, now) => {
   const stock = createPush.milkStock(liveOf(store)).sort((a, b) => a.until - b.until);
   return {
     stock,
-    usable: stock.filter(l => l.c.place !== 'freezer' && l.until > now),
-    joinable: stock.filter(l => ['room', 'fridge'].includes(l.c.place) && now - Date.parse(l.at) < MILK_DAY).sort((a, b) => b.c.no - a.c.no),
+    usable: stock.filter(l => l.c.place !== 'freezer' && l.ready <= now && l.until > now),
+    joinable: stock.filter(l => ['room', 'fridge'].includes(l.c.place) && !createPush.takenOut(l.c) && now - Date.parse(l.at) < MILK_DAY).sort((a, b) => b.c.no - a.c.no),
     nextNo: liveOf(store).filter(r => r.type === 'milk').reduce((m, c) => Math.max(m, c.no || 0), 0) + 1,
   };
 };
@@ -227,7 +229,12 @@ function milkSummary(store, now = Date.now()) {
     next: nextNo,
     // The milk to use first: the soonest to expire of what a bottle may take.
     soon: usable[0] ? { no: usable[0].c.no, place: usable[0].c.place, left: usable[0].left, until: Math.floor(usable[0].until / 1000) } : null,
-    stock: stock.slice(0, MILK_SHOWN).map(l => ({ id: l.c.id, no: l.c.no, place: l.c.place, left: l.left, until: Math.floor(l.until / 1000), moves: MILK_MOVES[l.c.place] || [] })),
+    // `moves` leaves out taking it out, which `out` says: a watch built before
+    // that would offer it under the wrong name. `ready` is there while it thaws.
+    stock: stock.slice(0, MILK_SHOWN).map(l => {
+      const moves = createPush.milkMoves(l.c);
+      return { id: l.c.id, no: l.c.no, place: l.c.place, left: l.left, until: Math.floor(l.until / 1000), moves: moves.filter(m => m !== 'room'), ...(moves.includes('room') ? { out: true } : {}), ...(l.ready > now ? { ready: Math.floor(l.ready / 1000) } : {}) };
+    }),
     joinable: joinable.slice(0, 4).map(l => ({ id: l.c.id, no: l.c.no, left: l.left })),
     // Any feed running: a bottle shows its clock, a breastfeed only keeps the bottle button off.
     running: run ? { id: run.id, side: run.side, start: secs(run.start), active: Math.floor(activeMs(run, now) / 1000), paused: isPaused(run), ...(run.side === 'bottle' ? { ml: run.ml ?? null, from: (run.from || []).map(p => noOf(p.c)) } : {}) } : null,
@@ -257,8 +264,8 @@ function milkAction(store, body, now = new Date()) {
     if (!l) return { status: 409, error: 'That container is empty or gone.' };
     if (action === 'move') {
       const to = str(body.to, 10);
-      if (!(MILK_MOVES[l.c.place] || []).includes(to)) return { status: 409, error: 'It cannot go there.' };
-      return { recs: [{ ...l.c, place: to, moves: [...(l.c.moves || []), { at, to }] }], said: `#${l.c.no} ${{ fridge: 'in the fridge', freezer: 'in the freezer', thawed: 'thawed' }[to]}` };
+      if (!createPush.milkMoves(l.c).includes(to)) return { status: 409, error: 'It cannot go there.' };
+      return { recs: [{ ...l.c, place: to, moves: [...(l.c.moves || []), { at, to, from: l.c.place }] }], said: `#${l.c.no} ${MILK_SAID[to]}` };
     }
     if (!(amount > 0)) return { status: 400, error: 'Say how many ml.' };
     const gone = Math.min(amount, l.left);

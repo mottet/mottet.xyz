@@ -322,6 +322,7 @@ dialog .actions .btn-danger { margin-right: auto; }
 .list .of { color: var(--ink-3); font-size: 16px; }
 .list .keep { font-size: 16px; text-align: right; }
 .list .keep.soon { color: var(--danger); }
+.list .keep.thawing { color: var(--ink-3); font-style: italic; }
 .list .keep.expired { color: var(--danger); font-weight: 700; text-decoration: line-through; }
 .portion { display: flex; gap: 8px; align-items: flex-end; }
 .portion .field { flex: 1; min-width: 0; }

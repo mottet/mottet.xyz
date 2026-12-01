@@ -67,9 +67,10 @@ and shows up at once on both phones, in the strips and in the reminders.
     **Stop**, which asks what she drank (what she left counts as thrown).
     Give is grey while a breastfeed runs.
   - *Stock* (swipe up, or the menu): every container, soonest to expire
-    first, with its place and time left; one opens to move it (out → fridge
-    or freezer, fridge → freezer, freezer → thawed) or to throw all of it
-    (after a confirmation) or some of it away.
+    first, with its place and time left (or, while it thaws, when it is
+    ready); one opens to move it (out → fridge or freezer, fridge → freezer,
+    freezer → thawed, or out of the cold to warm it, where it stays) or to
+    throw all of it (after a confirmation) or some of it away.
 
   It writes the same pumpings, containers and bottles as the Milk tab, so
   they show on both phones at once.
@@ -166,7 +167,10 @@ node art/build-art.cjs
   bottle may take, ml per place, the last bottle's ml, what she drinks per
   bottle on average (`average`, over `averageOf` bottles), the next container
   number, the container to use first `{ no, place, left, until }`, up to 24
-  containers `{ id, no, place, left, until, moves }` soonest first, up to four
+  containers `{ id, no, place, left, until, moves }` soonest first (with
+  `out: true` when it may be taken out of the cold, kept apart from `moves`
+  so older builds do not offer it under the wrong name, and `ready` while
+  thawed milk is still thawing), up to four
   a pumping may join, and any feed running (a bottle with `ml` and `from`, the
   numbers it came from). `?glance=1` keeps only `total`, `usable`, `soon` and
   `running`.

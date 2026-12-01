@@ -410,12 +410,14 @@
   // ---- milk: pumping, the stock and what it lasts -------------------------------
   // A pumping ('pump') pours into one or more numbered containers ('milk'). A
   // container's milk is what went in, less what bottles took and what was
-  // thrown; it keeps until a time set by where it is (KEEP), counted from the
-  // oldest milk in it, or from when it was thawed. Leftovers of a bottle are
+  // thrown; it keeps until a time set by where it has been (KEEP), counted from
+  // the oldest milk in it. Frozen milk thaws in the fridge for KEEP.thaw before
+  // a bottle takes it, then keeps KEEP.thawed; milk taken out of the cold keeps
+  // KEEP.out and goes back in nowhere. The same rules are in maia-push.js. Leftovers of a bottle are
   // thrown when it ends. Pumping and the stock live on the Milk tab; giving a
   // bottle is the Bottle button beside Left and Right.
   const MILK_H = 3600000, MILK_DAY = 24 * MILK_H;
-  const KEEP = { room: 4 * MILK_H, fridge: 4 * MILK_DAY, thawed: 24 * MILK_H, freezerMonths: 4 };
+  const KEEP = { room: 4 * MILK_H, fridge: 4 * MILK_DAY, thawed: 24 * MILK_H, freezerMonths: 4, thaw: 12 * MILK_H, out: 2 * MILK_H };
   const PLACE = { room: 'out', fridge: 'fridge', freezer: 'freezer', thawed: 'thawed' };
   const pumps = () => all('pump').sort((a, b) => new Date(b.at) - new Date(a.at));
   const containers = () => all('milk');
@@ -425,21 +427,37 @@
     const out = new Map(containers().map(c => [c.id, { c, filled: 0, at: null, used: 0, thrown: (c.thrown || []).reduce((s, t) => s + t.ml, 0) }]));
     for (const p of all('pump')) for (const x of p.into || []) { const l = out.get(x.c); if (!l) continue; l.filled += x.ml; if (!l.at || p.at < l.at) l.at = p.at; }
     for (const f of all('feed')) if (isBottle(f)) for (const x of f.from || []) { const l = out.get(x.c); if (l) l.used += x.ml; }
-    for (const l of out.values()) { l.left = Math.max(0, l.filled - l.used - l.thrown); l.until = keepsUntil(l.c, l.at); }
+    for (const l of out.values()) { l.left = Math.max(0, l.filled - l.used - l.thrown); Object.assign(l, l.at ? milkTimes(l.c, l.at) : { ready: null, until: null }); }
     return out;
   }
-  function keepsUntil(c, at) {
-    if (!at) return null;
-    if (c.place === 'thawed') { const t = (c.moves || []).find(m => m.to === 'thawed'); return Date.parse(t ? t.at : at) + KEEP.thawed; }
-    if (c.place === 'freezer') { const d = new Date(at); d.setMonth(d.getMonth() + KEEP.freezerMonths); return d.getTime(); }
-    return Date.parse(at) + KEEP[c.place];
+  const takenOut = c => c.place === 'room' && (c.moves || []).length > 0;
+  const milkMoves = c => (c.place === 'room' ? (takenOut(c) ? [] : ['fridge', 'freezer']) : { fridge: ['freezer', 'room'], freezer: ['thawed', 'room'], thawed: ['room'] }[c.place] || []);
+  // Moves written before `from` was kept are read as the only way they could go.
+  const FROM_BEFORE = { fridge: 'room', freezer: 'fridge', thawed: 'freezer', room: 'fridge' };
+  function milkTimes(c, at) {
+    const pumped = Date.parse(at), moves = c.moves || [];
+    const inFreezer = () => { const d = new Date(pumped); d.setMonth(d.getMonth() + KEEP.freezerMonths); return d.getTime(); };
+    const keep = { room: () => pumped + KEEP.room, fridge: () => pumped + KEEP.fridge, freezer: inFreezer, thawed: () => pumped + KEEP.fridge };
+    const first = moves.length ? moves[0].from || FROM_BEFORE[moves[0].to] : c.place;
+    let ready = pumped, until = (keep[first] || keep.fridge)();
+    for (const m of moves) {
+      const t = Date.parse(m.at);
+      if (m.to === 'thawed') { ready = t + KEEP.thaw; until = ready + KEEP.thawed; }
+      else if (m.to === 'room') { ready = Math.min(ready, t); until = Math.min(until, t + KEEP.out); }
+      else until = keep[m.to]();
+    }
+    return { ready, until };
   }
+  const thawing = l => l.c.place === 'thawed' && l.ready > Date.now();
+  const placeOf = l => (thawing(l) ? 'thawing' : PLACE[l.c.place]);
   const stock = () => [...milkLedger().values()].filter(l => l.left > 0).sort((a, b) => (a.until ?? Infinity) - (b.until ?? Infinity));
-  // What a bottle can be filled from: not frozen, not past its time, oldest first.
-  const usable = () => stock().filter(l => l.c.place !== 'freezer' && (l.until == null || l.until > Date.now()));
+  // What a bottle can be filled from: not frozen, thawed through, not past its time, oldest first.
+  const usable = () => stock().filter(l => l.c.place !== 'freezer' && !thawing(l) && (l.until == null || l.until > Date.now()));
   const untilText = ms => { if (ms == null) return ''; const left = ms - Date.now(); if (left <= 0) return 'expired'; const m = Math.round(left / 60000); return m < 60 ? `${m} min left` : m < 48 * 60 ? `${Math.floor(m / 60)} h left` : `${Math.floor(m / 1440)} days left`; };
   const untilClass = ms => (ms == null ? '' : ms <= Date.now() ? ' expired' : ms - Date.now() < 12 * MILK_H ? ' soon' : '');
-  const containerLabel = l => `#${l.c.no} · ${l.left} ml · ${PLACE[l.c.place]}`;
+  const containerLabel = l => `#${l.c.no} · ${l.left} ml · ${placeOf(l)}`;
+  // A thawing container says when it is ready; any other, how long it keeps.
+  const keepText = l => (thawing(l) ? `ready ${fmtTime(l.ready)}` : untilText(l.until));
   // Thrown away on a day: what was thrown from containers plus what bottles left.
   const thrownOn = day => containers().reduce((s, c) => s + (c.thrown || []).filter(t => localDay(t.at) === day).reduce((x, t) => x + t.ml, 0), 0)
     + all('feed').filter(f => isBottle(f) && f.end && localDay(f.end) === day).reduce((s, f) => s + leftoverOf(f), 0);
@@ -472,7 +490,7 @@
         <p class="note" style="margin:10px 0 0">${['fridge', 'thawed', 'room', 'freezer'].filter(p => by(p).length).map(p => `${PLACE[p][0].toUpperCase() + PLACE[p].slice(1)}: ${by(p).reduce((s, l) => s + l.left, 0)} ml in ${by(p).length}`).join(' · ') || 'Nothing stored.'}</p>
       </section>
       ${st.length ? `<div class="day-head"><span>Use first</span><small>oldest on top</small></div>
-        <ul class="list card wrap milk-stock" style="padding:4px 16px">${st.map(l => `<li><button class="rowbtn" type="button" data-action="edit-milk" data-id="${l.c.id}">${A.icon(l.c.place === 'freezer' ? 'snow' : 'milk')}<span class="when no">#${l.c.no}</span><span class="what">${l.left} ml${l.left !== l.filled ? ` <span class="of">of ${l.filled}</span>` : ''} · ${PLACE[l.c.place]}<small>pumped ${l.at ? fmtDateTime(l.at) : '?'}${l.until ? ` · until ${fmtDateTime(l.until)}` : ''}${l.c.note ? ` · ${esc(l.c.note)}` : ''}</small></span><span class="amount keep${untilClass(l.until)}">${untilText(l.until)}</span></button></li>`).join('')}</ul>` : ''}
+        <ul class="list card wrap milk-stock" style="padding:4px 16px">${st.map(l => `<li><button class="rowbtn" type="button" data-action="edit-milk" data-id="${l.c.id}">${A.icon(l.c.place === 'freezer' ? 'snow' : 'milk')}<span class="when no">#${l.c.no}</span><span class="what">${l.left} ml${l.left !== l.filled ? ` <span class="of">of ${l.filled}</span>` : ''} · ${placeOf(l)}<small>pumped ${l.at ? fmtDateTime(l.at) : '?'}${l.until ? ` · until ${fmtDateTime(l.until)}` : ''}${l.c.note ? ` · ${esc(l.c.note)}` : ''}</small></span><span class="amount keep${thawing(l) ? ' thawing' : untilClass(l.until)}">${keepText(l)}</span></button></li>`).join('')}</ul>` : ''}
       <section class="card" aria-labelledby="milk-days"><h2 id="milk-days" style="margin:0 0 8px">Day by day</h2>
         <div class="stat-row">${stat(`${pumpedOn(now)} ml`, 'pumped today')}${stat(perBottle == null ? '–' : `${Math.round(perBottle)} ml`, 'per bottle, on average')}${stat(`${thrownOn(now)} ml`, 'thrown away')}</div>
         <table class="milk-table"><thead><tr><th scope="col">Day</th><th scope="col">Pumped</th><th scope="col">Drunk</th><th scope="col">Thrown</th></tr></thead>
@@ -483,7 +501,7 @@
       ${groups.size ? [...groups].map(([day, list]) => `<div class="day-head"><span>${fmtDay(day)}</span><small>${list.length} time${list.length > 1 ? 's' : ''}, ${list.reduce((s, p) => s + pumpMl(p), 0)} ml</small></div>
         <ul class="list card" style="padding:4px 16px">${list.map(p => `<li><button class="rowbtn" type="button" data-action="edit-pump" data-id="${p.id}" aria-label="Edit the pumping at ${fmtTime(p.at)}">${A.icon(p.side)}<span class="when">${fmtTime(p.at)}</span><span class="what">${sideName(p.side)}${p.minutes ? `, ${p.minutes} min` : ''}<small>into ${(p.into || []).map(i => `#${noOf(i.c)}`).join(', ') || 'nothing'}${p.note ? ` · ${esc(p.note)}` : ''}</small></span><span class="amount">${pumpMl(p)} ml</span></button></li>`).join('')}</ul>`).join('')
       : `${A.nest()}<p class="empty">No pumping logged yet.</p>`}
-      <p class="note">Milk keeps ${KEEP.room / MILK_H} h out, ${KEEP.fridge / MILK_DAY} days in the fridge, ${KEEP.freezerMonths} months in the freezer, and ${KEEP.thawed / MILK_H} h once thawed in the fridge, never frozen again. A bottle she has started is finished within the hour; what she leaves is thrown.</p>`;
+      <p class="note">Milk keeps ${KEEP.room / MILK_H} h out, ${KEEP.fridge / MILK_DAY} days in the fridge and ${KEEP.freezerMonths} months in the freezer. Frozen milk thaws in the fridge in about ${KEEP.thaw / MILK_H} h, then keeps ${KEEP.thawed / MILK_H} h there, never frozen again. Taken out of the cold, or warmed straight from the freezer, it keeps ${KEEP.out / MILK_H} h and goes back in nowhere. A bottle she has started is finished within the hour; what she leaves is thrown.</p>`;
   }
 
   // Rows of [container, ml] inside a dialog. `choices` are [value, label];
@@ -505,7 +523,7 @@
     rec = rec || { at: new Date().toISOString(), minutes: null, side: 'both', into: [], note: '' };
     const ledger = milkLedger();
     // Fresh milk may join a container pumped in the last day that is still out or in the fridge.
-    const joinable = [...ledger.values()].filter(l => (rec.into || []).some(i => i.c === l.c.id) || (l.left > 0 && ['room', 'fridge'].includes(l.c.place) && l.at && Date.now() - Date.parse(l.at) < MILK_DAY)).sort((a, b) => b.c.no - a.c.no);
+    const joinable = [...ledger.values()].filter(l => (rec.into || []).some(i => i.c === l.c.id) || (l.left > 0 && ['room', 'fridge'].includes(l.c.place) && !takenOut(l.c) && l.at && Date.now() - Date.parse(l.at) < MILK_DAY)).sort((a, b) => b.c.no - a.c.no);
     const rows = (rec.into || []).length ? rec.into.map(i => ({ ...i })) : [{ c: 'new:fridge', ml: null }];
     const choices = () => [['new:fridge', 'New, fridge'], ['new:freezer', 'New, freezer'], ['new:room', 'New, kept out'], ...joinable.map(l => [l.c.id, `Add to #${l.c.no}, ${l.left} ml`])];
     const dlg = dialog({
@@ -534,10 +552,11 @@
 
   function milkDialog(c) {
     const l = milkLedger().get(c.id); if (!l) return;
-    const moves = { room: [['fridge', 'Into the fridge'], ['freezer', 'Into the freezer']], fridge: [['freezer', 'Into the freezer']], freezer: [['thawed', 'Thaw it (in the fridge)']], thawed: [] }[c.place] || [];
+    const label = { fridge: 'Into the fridge', freezer: 'Into the freezer', thawed: `Thaw it in the fridge (about ${KEEP.thaw / MILK_H} h)`, room: c.place === 'freezer' ? 'Take it out, warm it now' : 'Take it out' };
+    const moves = milkMoves(c).map(to => [to, label[to]]);
     const dlg = dialog({
       title: `Container #${c.no}`,
-      body: `<p class="note" style="margin:0 0 10px">${l.left} ml left of ${l.filled} pumped${l.at ? ` on ${fmtDateTime(l.at)}` : ''}${l.used ? `, ${l.used} ml given in bottles` : ''}${l.thrown ? `, ${l.thrown} ml thrown` : ''}. ${PLACE[c.place][0].toUpperCase() + PLACE[c.place].slice(1)}${l.until ? `, keeps until ${fmtDateTime(l.until)} (${untilText(l.until)})` : ''}.${(c.moves || []).length ? ` Moved: ${c.moves.map(m => `${PLACE[m.to]} ${fmtDateTime(m.at)}`).join(', ')}.` : ''}</p>
+      body: `<p class="note" style="margin:0 0 10px">${l.left} ml left of ${l.filled} pumped${l.at ? ` on ${fmtDateTime(l.at)}` : ''}${l.used ? `, ${l.used} ml given in bottles` : ''}${l.thrown ? `, ${l.thrown} ml thrown` : ''}. ${placeOf(l)[0].toUpperCase() + placeOf(l).slice(1)}${thawing(l) ? `, ready ${fmtDateTime(l.ready)}` : ''}${l.until ? `, keeps until ${fmtDateTime(l.until)} (${untilText(l.until)})` : ''}.${(c.moves || []).length ? ` Moved: ${c.moves.map(m => `${m.to === 'room' ? 'taken out' : PLACE[m.to]} ${fmtDateTime(m.at)}`).join(', ')}.` : ''}${milkMoves(c).includes('room') ? ` Taken out, it keeps ${KEEP.out / MILK_H} h and cannot go back in.` : ''}</p>
         ${moves.length ? `<div class="row" style="flex-wrap:wrap;margin-bottom:10px">${moves.map(([to, label]) => `<button class="btn" type="button" data-move="${to}">${A.icon(to === 'freezer' ? 'snow' : 'milk')}${label}</button>`).join('')}</div>` : ''}
         ${l.left ? `<div class="portion"><label class="field ml"><span>Throw away (ml)</span><input type="number" name="throwMl" min="1" max="${l.left}" value="${l.left}" inputmode="numeric"></label><button class="btn btn-danger" type="button" data-throw>${A.icon('trash')}Throw away</button></div>` : ''}
         <div class="fields-2">${field('Number', 'no', 'number', c.no, 'min="1" required inputmode="numeric"')}${field('Note', 'note', 'text', c.note)}</div>`,
@@ -546,7 +565,7 @@
     dlg.addEventListener('click', async e => {
       const mv = e.target.closest('[data-move]'), th = e.target.closest('[data-throw]');
       try {
-        if (mv) { await save({ ...c, place: mv.dataset.move, moves: [...(c.moves || []), { at: new Date().toISOString(), to: mv.dataset.move }] }); dlg.close(); }
+        if (mv) { await save({ ...c, place: mv.dataset.move, moves: [...(c.moves || []), { at: new Date().toISOString(), to: mv.dataset.move, from: c.place }] }); dlg.close(); }
         if (th) { const n = Number(dlg.querySelector('[name=throwMl]').value); if (!(n > 0)) return; await save({ ...c, thrown: [...(c.thrown || []), { at: new Date().toISOString(), ml: Math.min(n, l.left) }] }); dlg.close(); }
       } catch { /* the toast said why */ }
     });
@@ -561,7 +580,7 @@
   }
   const usualBottle = () => { const b = feeds().find(f => isBottle(f) && f.ml); return b ? b.ml : 90; };
   const bottleBody = (label = 'From') => `<div data-rows data-label="${label}"></div><button class="btn btn-ghost" type="button" data-addrow>${A.icon('plus')}From another container too</button><p class="note" data-hint style="margin:6px 0 10px"></p>`;
-  const bottleHint = (dlg, rows) => () => { dlg.querySelector('[data-hint]').textContent = `${rows.reduce((s, r) => s + (r.ml || 0), 0)} ml in the bottle.${usable().length ? '' : ' Nothing in the fridge to take from.'}`; };
+  const bottleHint = (dlg, rows) => () => { dlg.querySelector('[data-hint]').textContent = `${rows.reduce((s, r) => s + (r.ml || 0), 0)} ml in the bottle.${usable().length ? '' : stock().some(thawing) ? ' Nothing ready: the milk is still thawing.' : ' Nothing in the fridge to take from.'}`; };
   const rowsOk = rows => { if (!rows.length || rows.some(r => !(r.ml > 0))) { toast('Say how many ml.'); throw new Error('ml'); } };
   const fromRows = rows => ({ ml: rows.reduce((s, r) => s + r.ml, 0), from: rows.filter(r => r.c).map(r => ({ c: r.c, ml: r.ml })) });
   function bottleStart() {

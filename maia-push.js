@@ -20,8 +20,32 @@ const EVE_MINUTES = 19 * 60;             // the evening-before note for an appoi
 const SENT_KEEP_MS = 3 * 86400000;
 // Milk in the stock: how long it keeps where it is (as on the page, maia/maia.js),
 // and how early to warn before that.
-const MILK_KEEP = { room: 4 * HOUR, fridge: 4 * 86400000, thawed: 24 * HOUR, freezerMonths: 4 };
-const MILK_WARN = { room: HOUR, fridge: 6 * HOUR, thawed: 6 * HOUR, freezer: 7 * 86400000 };
+// Frozen milk thaws in the fridge for THAW before it is given, then keeps
+// `thawed` from there; milk taken out of the cold keeps `out` (and never
+// longer than it would have where it was), and goes back in nowhere.
+const MILK_KEEP = { room: 4 * HOUR, fridge: 4 * 86400000, thawed: 24 * HOUR, freezerMonths: 4, thaw: 12 * HOUR, out: 2 * HOUR };
+const MILK_WARN = { room: HOUR, out: 30 * MINUTE, fridge: 6 * HOUR, thawed: 6 * HOUR, freezer: 7 * 86400000 };
+// Where a container may go next. Milk taken out of the cold stays out.
+const takenOut = c => c.place === 'room' && (c.moves || []).length > 0;
+const milkMoves = c => (c.place === 'room' ? (takenOut(c) ? [] : ['fridge', 'freezer']) : { fridge: ['freezer', 'room'], freezer: ['thawed', 'room'], thawed: ['room'] }[c.place] || []);
+// When a container's milk may be given (`ready`) and until when it keeps,
+// walked through its moves from the pumping (`at`, its oldest milk).
+// Moves written before `from` was kept are read as the only way they could go.
+const FROM_BEFORE = { fridge: 'room', freezer: 'fridge', thawed: 'freezer', room: 'fridge' };
+function milkTimes(c, at) {
+  const pumped = Date.parse(at), moves = c.moves || [];
+  const inFreezer = () => { const d = new Date(pumped); d.setMonth(d.getMonth() + MILK_KEEP.freezerMonths); return d.getTime(); };
+  const keep = { room: () => pumped + MILK_KEEP.room, fridge: () => pumped + MILK_KEEP.fridge, freezer: inFreezer, thawed: () => pumped + MILK_KEEP.fridge };
+  const first = moves.length ? moves[0].from || FROM_BEFORE[moves[0].to] : c.place;
+  let ready = pumped, until = (keep[first] || keep.fridge)();
+  for (const m of moves) {
+    const t = Date.parse(m.at);
+    if (m.to === 'thawed') { ready = t + MILK_KEEP.thaw; until = ready + MILK_KEEP.thawed; }
+    else if (m.to === 'room') { ready = Math.min(ready, t); until = Math.min(until, t + MILK_KEEP.out); }
+    else until = keep[m.to]();
+  }
+  return { ready, until };
+}
 const TICK_MS = 30000;
 
 const DEFAULTS = { vitamin: true, vitaminAt: '10:00', appointments: true, longFeed: true, noFeed: true, milk: true, journal: true };
@@ -60,11 +84,7 @@ function milkStock(live) {
   const res = [];
   for (const l of out.values()) {
     if (l.left <= 0 || !l.at) continue;
-    let until;
-    if (l.c.place === 'thawed') { const t = (l.c.moves || []).find(m => m.to === 'thawed'); until = Date.parse(t ? t.at : l.at) + MILK_KEEP.thawed; }
-    else if (l.c.place === 'freezer') { const d = new Date(l.at); d.setMonth(d.getMonth() + MILK_KEEP.freezerMonths); until = d.getTime(); }
-    else until = Date.parse(l.at) + (MILK_KEEP[l.c.place] || MILK_KEEP.fridge);
-    res.push({ ...l, until });
+    res.push({ ...l, ...milkTimes(l.c, l.at) });
   }
   return res;
 }
@@ -121,8 +141,8 @@ function plan({ records, subscriptions, now = Date.now(), sent = {}, timezone = 
 
   // Milk: once per container and place, a while before it stops keeping.
   for (const l of milkStock(live)) {
-    if (now < l.until - (MILK_WARN[l.c.place] || 6 * HOUR) || now > l.until + HOUR) continue;
-    const where = { room: 'out of the fridge', fridge: 'in the fridge', thawed: 'thawed', freezer: 'in the freezer' }[l.c.place] || '';
+    if (now < l.until - (MILK_WARN[takenOut(l.c) ? 'out' : l.c.place] || 6 * HOUR) || now > l.until + HOUR) continue;
+    const where = { room: takenOut(l.c) ? 'taken out' : 'out of the fridge', fridge: 'in the fridge', thawed: 'thawed', freezer: 'in the freezer' }[l.c.place] || '';
     due(`milk:${l.c.id}:${l.c.place}`, s => s.settings.milk, { title: `Milk #${l.c.no}`, body: `${l.left} ml ${where}, ${now >= l.until ? 'past its time since' : 'keeps until'} ${clock(timezone, l.until)}${l.until - now > 20 * HOUR ? ` on ${new Intl.DateTimeFormat('en-GB', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(l.until))}` : ''}.`, url: '/#milk', tag: `milk-${l.c.id}` });
   }
   return out;
@@ -201,6 +221,8 @@ module.exports = function createPush({ dir, store, timezone = 'Europe/Paris', se
 
 module.exports.plan = plan;
 module.exports.milkStock = milkStock;
+module.exports.milkMoves = milkMoves;
+module.exports.takenOut = takenOut;
 module.exports.DEFAULTS = DEFAULTS;
 module.exports.shapeSettings = shapeSettings;
 module.exports.journalMessage = journalMessage;

@@ -31,6 +31,14 @@ module MilkFmt {
         return left <= 0 ? Pal.DANGER : left < 12 * 3600 ? Pal.SUN : Pal.INK2;
     }
 
+    // Out · 3 h left, or Thawing · ready 08:00 while frozen milk thaws
+    function state(c as Dictionary) as String {
+        if (c["ready"] instanceof Number) {
+            return "Thawing · ready " + Fmt.dayTime(c["ready"] as Number);
+        }
+        return placeName(c["place"]) + " · " + until(c["until"] as Number);
+    }
+
     function place(p) as String {
         if ("room".equals(p)) {
             return "out";
@@ -50,7 +58,10 @@ module MilkFmt {
         if ("freezer".equals(to)) {
             return "Into the freezer";
         }
-        return "Thaw it (fridge)";
+        if ("room".equals(to)) {
+            return "Take it out";
+        }
+        return "Thaw it (fridge, 12 h)";
     }
 
     // #3 #1
