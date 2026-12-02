@@ -703,7 +703,7 @@ async function browser() {
     const t1 = Date.parse('2026-11-07T10:00:00Z'), mm = 60000;
     assert.deepEqual(await page.evaluate(f => window.MaiaApp.sidedSpans(f), { side: 'right', start: new Date(t1).toISOString(), end: new Date(t1 + 30 * mm).toISOString(), switches: [{ at: new Date(t1 + 12 * mm).toISOString(), to: 'right' }], pauses: [{ start: new Date(t1 + 10 * mm).toISOString(), end: new Date(t1 + 14 * mm).toISOString() }] }), [[t1, t1 + 10 * mm, 'left'], [t1 + 14 * mm, t1 + 30 * mm, 'right']], 'the strip colours each side, pauses left out');
 
-    // Milk: a pumping into a new container, a bottle from it, what she left thrown, the stock and the next breast unchanged.
+    // Milk: a pumping into a new container, a bottle from it, the stock and the next breast unchanged.
     await page.click('a[href="#milk"]'); await page.waitForSelector('#view-milk');
     await page.click('[data-action=add-pump]'); await page.waitForSelector('dialog [data-rows] select');
     await page.fill('dialog input[name=minutes]', '20');
@@ -726,7 +726,7 @@ async function browser() {
     assert.match(await page.locator('[aria-label=Today]').textContent(), /70 mlby bottle/);
     await page.click('a[href="#milk"]'); await page.waitForSelector('#view-milk');
     assert.match(await page.locator('.milk-stock').textContent(), /30 ml of 120/);
-    assert.match(await page.locator('#milk-days').locator('..').textContent(), /120 mlpumped today70 mlper bottle, on average20 mlthrown away/);
+    assert.match(await page.locator('#milk-days').locator('..').textContent(), /120 mlpumped today70 mlper bottle, on average\s/);
     // A wrong amount is fixed from the container: its pumping takes the difference.
     // Any whole ml will do in a pumping, not only fives.
     await page.click('[data-action=edit-pump]'); await page.fill('dialog [data-k=ml]', '123'); await page.click('dialog button[type=submit]');
@@ -751,9 +751,11 @@ async function browser() {
     await page.waitForFunction(() => /· out.*2 h left/.test(document.querySelector('.milk-stock').textContent));
     await page.click('[data-action=edit-milk]');
     assert.equal(await page.locator('dialog [data-move]').count(), 0, 'taken out, it goes back in nowhere');
-    await page.click('dialog [data-throw]');
+    await page.fill('dialog input[name=throwMl]', '10'); await page.click('dialog [data-throw]');
+    await page.waitForFunction(() => /30 ml of 130/.test(document.querySelector('.milk-stock').textContent), null, { timeout: 5000 });
+    await page.click('[data-action=edit-milk]'); await page.click('dialog [data-throw]');
     await page.waitForFunction(() => !document.querySelector('.milk-stock'));
-    assert.match(await page.locator('#milk-days').locator('..').textContent(), /60 mlthrown away/);
+    assert.doesNotMatch(await page.locator('#milk-days').locator('..').textContent(), /[Tt]hrown/, 'nothing thrown is counted');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the milk tab fits the phone');
     await page.click('a[href="#feeds"]'); await page.waitForSelector('#view-feeds');
     assert.ok(await page.locator('.feed-mark.side-bottle').count() >= 1, 'the bottle is on the strip');

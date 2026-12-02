@@ -458,9 +458,6 @@
   const containerLabel = l => `#${l.c.no} · ${l.left} ml · ${placeOf(l)}`;
   // A thawing container says when it is ready; any other, how long it keeps.
   const keepText = l => (thawing(l) ? `ready ${fmtTime(l.ready)}` : untilText(l.until));
-  // Thrown away on a day: what was thrown from containers plus what bottles left.
-  const thrownOn = day => containers().reduce((s, c) => s + (c.thrown || []).filter(t => localDay(t.at) === day).reduce((x, t) => x + t.ml, 0), 0)
-    + all('feed').filter(f => isBottle(f) && f.end && localDay(f.end) === day).reduce((s, f) => s + leftoverOf(f), 0);
   const pumpedOn = day => all('pump').filter(p => localDay(p.at) === day).reduce((s, p) => s + (p.into || []).reduce((x, i) => x + i.ml, 0), 0);
   const drunkOn = day => all('feed').filter(f => isBottle(f) && localDay(f.start) === day).reduce((s, f) => s + drunkOf(f), 0);
   const pumpMl = p => (p.into || []).reduce((s, i) => s + i.ml, 0);
@@ -492,10 +489,10 @@
       ${st.length ? `<div class="day-head"><span>Use first</span><small>oldest on top</small></div>
         <ul class="list card wrap milk-stock" style="padding:4px 16px">${st.map(l => `<li><button class="rowbtn" type="button" data-action="edit-milk" data-id="${l.c.id}">${A.icon(l.c.place === 'freezer' ? 'snow' : 'milk')}<span class="when no">#${l.c.no}</span><span class="what">${l.left} ml${l.left !== l.filled ? ` <span class="of">of ${l.filled}</span>` : ''} · ${placeOf(l)}<small>pumped ${l.at ? fmtDateTime(l.at) : '?'}${l.until ? ` · until ${fmtDateTime(l.until)}` : ''}${l.c.note ? ` · ${esc(l.c.note)}` : ''}</small></span><span class="amount keep${thawing(l) ? ' thawing' : untilClass(l.until)}">${keepText(l)}</span></button></li>`).join('')}</ul>` : ''}
       <section class="card" aria-labelledby="milk-days"><h2 id="milk-days" style="margin:0 0 8px">Day by day</h2>
-        <div class="stat-row">${stat(`${pumpedOn(now)} ml`, 'pumped today')}${stat(perBottle == null ? '–' : `${Math.round(perBottle)} ml`, 'per bottle, on average')}${stat(`${thrownOn(now)} ml`, 'thrown away')}</div>
-        <table class="milk-table"><thead><tr><th scope="col">Day</th><th scope="col">Pumped</th><th scope="col">Drunk</th><th scope="col">Thrown</th></tr></thead>
-          <tbody>${days.map(d => `<tr><th scope="row">${d === now ? 'Today' : new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' }).format(new Date(`${d}T12:00:00`))}</th><td>${pumpedOn(d)}</td><td>${drunkOn(d)}</td><td>${thrownOn(d)}</td></tr>`).join('')}</tbody></table>
-        <p class="note" style="margin:6px 0 0;font-size:16px">In ml. Thrown counts what was left in bottles too.</p>
+        <div class="stat-row">${stat(`${pumpedOn(now)} ml`, 'pumped today')}${stat(perBottle == null ? '–' : `${Math.round(perBottle)} ml`, 'per bottle, on average')}</div>
+        <table class="milk-table"><thead><tr><th scope="col">Day</th><th scope="col">Pumped</th><th scope="col">Drunk</th></tr></thead>
+          <tbody>${days.map(d => `<tr><th scope="row">${d === now ? 'Today' : new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' }).format(new Date(`${d}T12:00:00`))}</th><td>${pumpedOn(d)}</td><td>${drunkOn(d)}</td></tr>`).join('')}</tbody></table>
+        <p class="note" style="margin:6px 0 0;font-size:16px">In ml.</p>
       </section>
       <h2>Pumpings</h2>
       ${groups.size ? [...groups].map(([day, list]) => `<div class="day-head"><span>${fmtDay(day)}</span><small>${list.length} time${list.length > 1 ? 's' : ''}, ${list.reduce((s, p) => s + pumpMl(p), 0)} ml</small></div>
@@ -557,7 +554,7 @@
     const moves = milkMoves(c).map(to => [to, label[to]]);
     const dlg = dialog({
       title: `Container #${c.no}`,
-      body: `<p class="note" style="margin:0 0 10px">${l.left} ml left of ${l.filled} pumped${l.at ? ` on ${fmtDateTime(l.at)}` : ''}${l.used ? `, ${l.used} ml given in bottles` : ''}${l.thrown ? `, ${l.thrown} ml thrown` : ''}. ${placeOf(l)[0].toUpperCase() + placeOf(l).slice(1)}${thawing(l) ? `, ready ${fmtDateTime(l.ready)}` : ''}${l.until ? `, keeps until ${fmtDateTime(l.until)} (${untilText(l.until)})` : ''}.${(c.moves || []).length ? ` Moved: ${c.moves.map(m => `${m.to === 'room' ? 'taken out' : PLACE[m.to]} ${fmtDateTime(m.at)}`).join(', ')}.` : ''}${milkMoves(c).includes('room') ? ` Taken out, it keeps ${KEEP.out / MILK_H} h and cannot go back in.` : ''}</p>
+      body: `<p class="note" style="margin:0 0 10px">${l.left} ml left of ${l.filled} pumped${l.at ? ` on ${fmtDateTime(l.at)}` : ''}${l.used ? `, ${l.used} ml given in bottles` : ''}. ${placeOf(l)[0].toUpperCase() + placeOf(l).slice(1)}${thawing(l) ? `, ready ${fmtDateTime(l.ready)}` : ''}${l.until ? `, keeps until ${fmtDateTime(l.until)} (${untilText(l.until)})` : ''}.${(c.moves || []).length ? ` Moved: ${c.moves.map(m => `${m.to === 'room' ? 'taken out' : PLACE[m.to]} ${fmtDateTime(m.at)}`).join(', ')}.` : ''}${milkMoves(c).includes('room') ? ` Taken out, it keeps ${KEEP.out / MILK_H} h and cannot go back in.` : ''}</p>
         ${moves.length ? `<div class="row" style="flex-wrap:wrap;margin-bottom:10px">${moves.map(([to, label]) => `<button class="btn" type="button" data-move="${to}">${A.icon(to === 'freezer' ? 'snow' : 'milk')}${label}</button>`).join('')}</div>` : ''}
         ${l.left ? `<div class="portion"><label class="field ml"><span>Throw away (ml)</span><input type="number" name="throwMl" min="1" max="${l.left}" value="${l.left}" inputmode="numeric"></label><button class="btn btn-danger" type="button" data-throw>${A.icon('trash')}Throw away</button></div>` : ''}
         <div class="fields-2">${field('Number', 'no', 'number', c.no, 'min="1" required inputmode="numeric"')}${last ? field('Milk in it (ml)', 'left', 'number', l.left, 'min="0" max="2000" required inputmode="numeric"') : ''}</div>
@@ -606,7 +603,7 @@
     const stop = drunk => save({ ...f, end: now, drunk, pauses: pausesOf(f).map(p => (p.end ? p : { ...p, end: now })) });
     if (f.ml == null) return stop(null);
     dialog({ title: 'How much did she drink?', submit: 'Stop the bottle',
-      body: `${field(`Drunk, of ${f.ml} ml`, 'drunk', 'number', f.ml, `min="0" max="${f.ml}" step="1" required inputmode="numeric"`)}<p class="note" style="margin:0">What she left is counted as thrown away.</p>`,
+      body: `${field(`Drunk, of ${f.ml} ml`, 'drunk', 'number', f.ml, `min="0" max="${f.ml}" step="1" required inputmode="numeric"`)}`,
       onSubmit: d => stop(Math.min(f.ml, Number(d.drunk))) });
   }
 
