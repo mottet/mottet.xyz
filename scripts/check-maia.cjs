@@ -727,6 +727,10 @@ async function browser() {
     await page.click('a[href="#milk"]'); await page.waitForSelector('#view-milk');
     assert.match(await page.locator('.milk-stock').textContent(), /30 ml of 120/);
     assert.match(await page.locator('#milk-days').locator('..').textContent(), /120 mlpumped today70 mlper bottle, on average20 mlthrown away/);
+    // A wrong amount is fixed from the container: its pumping takes the difference.
+    await page.click('[data-action=edit-milk]'); await page.fill('dialog input[name=left]', '40'); await page.click('dialog button[type=submit]');
+    await page.waitForFunction(() => /40 ml of 130/.test(document.querySelector('.milk-stock').textContent));
+    assert.match(await page.locator('#milk-days').locator('..').textContent(), /130 mlpumped today/, 'the pumping holds the fix');
     // Into the freezer, then thawing for twelve hours (no bottle takes it), then taken out
     // to warm: ready now, two hours, back in nowhere; then the rest thrown, and it leaves the stock.
     await page.click('[data-action=edit-milk]'); await page.click('dialog [data-move=freezer]');
@@ -744,7 +748,7 @@ async function browser() {
     assert.equal(await page.locator('dialog [data-move]').count(), 0, 'taken out, it goes back in nowhere');
     await page.click('dialog [data-throw]');
     await page.waitForFunction(() => !document.querySelector('.milk-stock'));
-    assert.match(await page.locator('#milk-days').locator('..').textContent(), /50 mlthrown away/);
+    assert.match(await page.locator('#milk-days').locator('..').textContent(), /60 mlthrown away/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the milk tab fits the phone');
     await page.click('a[href="#feeds"]'); await page.waitForSelector('#view-feeds');
     assert.ok(await page.locator('.feed-mark.side-bottle').count() >= 1, 'the bottle is on the strip');

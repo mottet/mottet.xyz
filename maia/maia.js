@@ -552,6 +552,7 @@
 
   function milkDialog(c) {
     const l = milkLedger().get(c.id); if (!l) return;
+    const last = pumps().find(p => (p.into || []).some(i => i.c === c.id));
     const label = { fridge: 'Into the fridge', freezer: 'Into the freezer', thawed: `Thaw it in the fridge (about ${KEEP.thaw / MILK_H} h)`, room: c.place === 'freezer' ? 'Take it out, warm it now' : 'Take it out' };
     const moves = milkMoves(c).map(to => [to, label[to]]);
     const dlg = dialog({
@@ -559,8 +560,18 @@
       body: `<p class="note" style="margin:0 0 10px">${l.left} ml left of ${l.filled} pumped${l.at ? ` on ${fmtDateTime(l.at)}` : ''}${l.used ? `, ${l.used} ml given in bottles` : ''}${l.thrown ? `, ${l.thrown} ml thrown` : ''}. ${placeOf(l)[0].toUpperCase() + placeOf(l).slice(1)}${thawing(l) ? `, ready ${fmtDateTime(l.ready)}` : ''}${l.until ? `, keeps until ${fmtDateTime(l.until)} (${untilText(l.until)})` : ''}.${(c.moves || []).length ? ` Moved: ${c.moves.map(m => `${m.to === 'room' ? 'taken out' : PLACE[m.to]} ${fmtDateTime(m.at)}`).join(', ')}.` : ''}${milkMoves(c).includes('room') ? ` Taken out, it keeps ${KEEP.out / MILK_H} h and cannot go back in.` : ''}</p>
         ${moves.length ? `<div class="row" style="flex-wrap:wrap;margin-bottom:10px">${moves.map(([to, label]) => `<button class="btn" type="button" data-move="${to}">${A.icon(to === 'freezer' ? 'snow' : 'milk')}${label}</button>`).join('')}</div>` : ''}
         ${l.left ? `<div class="portion"><label class="field ml"><span>Throw away (ml)</span><input type="number" name="throwMl" min="1" max="${l.left}" value="${l.left}" inputmode="numeric"></label><button class="btn btn-danger" type="button" data-throw>${A.icon('trash')}Throw away</button></div>` : ''}
-        <div class="fields-2">${field('Number', 'no', 'number', c.no, 'min="1" required inputmode="numeric"')}${field('Note', 'note', 'text', c.note)}</div>`,
-      onSubmit: d => save({ ...c, no: Number(d.no), note: d.note.trim() }),
+        <div class="fields-2">${field('Number', 'no', 'number', c.no, 'min="1" required inputmode="numeric"')}${last ? field('Milk in it (ml)', 'left', 'number', l.left, 'min="0" max="2000" required inputmode="numeric"') : ''}</div>
+        ${field('Note', 'note', 'text', c.note)}`,
+      onSubmit: async d => {
+        // A wrong amount is fixed where it was written: the latest pumping into this container.
+        const delta = last && d.left !== '' ? Number(d.left) - l.left : 0;
+        if (delta) {
+          const portion = last.into.find(i => i.c === c.id);
+          if (portion.ml + delta <= 0) { toast(`The pumping of ${fmtDateTime(last.at)} put ${portion.ml} ml in it: change that pumping instead.`); throw new Error('ml'); }
+          await save({ ...last, into: last.into.map(i => (i.c === c.id ? { ...i, ml: i.ml + delta } : i)) });
+        }
+        return save({ ...c, no: Number(d.no), note: d.note.trim() });
+      },
     });
     dlg.addEventListener('click', async e => {
       const mv = e.target.closest('[data-move]'), th = e.target.closest('[data-throw]');
