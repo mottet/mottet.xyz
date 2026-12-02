@@ -728,6 +728,11 @@ async function browser() {
     assert.match(await page.locator('.milk-stock').textContent(), /30 ml of 120/);
     assert.match(await page.locator('#milk-days').locator('..').textContent(), /120 mlpumped today70 mlper bottle, on average20 mlthrown away/);
     // A wrong amount is fixed from the container: its pumping takes the difference.
+    // Any whole ml will do in a pumping, not only fives.
+    await page.click('[data-action=edit-pump]'); await page.fill('dialog [data-k=ml]', '123'); await page.click('dialog button[type=submit]');
+    await page.waitForFunction(() => /33 ml of 123/.test(document.querySelector('.milk-stock').textContent));
+    await page.click('[data-action=edit-pump]'); await page.fill('dialog [data-k=ml]', '120'); await page.click('dialog button[type=submit]');
+    await page.waitForFunction(() => /30 ml of 120/.test(document.querySelector('.milk-stock').textContent));
     await page.click('[data-action=edit-milk]'); await page.fill('dialog input[name=left]', '40'); await page.click('dialog button[type=submit]');
     await page.waitForFunction(() => /40 ml of 130/.test(document.querySelector('.milk-stock').textContent));
     assert.match(await page.locator('#milk-days').locator('..').textContent(), /130 mlpumped today/, 'the pumping holds the fix');

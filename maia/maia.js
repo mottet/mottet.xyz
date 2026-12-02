@@ -509,7 +509,7 @@
   function portionRows(dlg, rows, choices, onChange = () => {}) {
     const box = dlg.querySelector('[data-rows]');
     const draw = () => {
-      box.innerHTML = rows.map((r, i) => `<div class="portion"><label class="field"><span>${i ? 'And into' : box.dataset.label}</span><select data-row="${i}" data-k="c">${choices().map(([v, l]) => `<option value="${esc(v)}" ${v === r.c ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label class="field ml"><span>ml</span><input type="number" min="0" max="2000" step="5" inputmode="numeric" data-row="${i}" data-k="ml" value="${r.ml ?? ''}" required></label>${i ? `<button class="btn btn-ghost" type="button" data-unrow="${i}" aria-label="Remove this line" style="min-width:var(--tap);padding:0">${A.icon('trash')}</button>` : ''}</div>`).join('');
+      box.innerHTML = rows.map((r, i) => `<div class="portion"><label class="field"><span>${i ? 'And into' : box.dataset.label}</span><select data-row="${i}" data-k="c">${choices().map(([v, l]) => `<option value="${esc(v)}" ${v === r.c ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label class="field ml"><span>ml</span><input type="number" min="0" max="2000" step="1" inputmode="numeric" data-row="${i}" data-k="ml" value="${r.ml ?? ''}" required></label>${i ? `<button class="btn btn-ghost" type="button" data-unrow="${i}" aria-label="Remove this line" style="min-width:var(--tap);padding:0">${A.icon('trash')}</button>` : ''}</div>`).join('');
       onChange();
     };
     box.addEventListener('input', e => { const el = e.target.closest('[data-row]'); if (!el) return; const r = rows[Number(el.dataset.row)]; r[el.dataset.k] = el.dataset.k === 'ml' ? (el.value === '' ? null : Number(el.value)) : el.value; if (el.tagName === 'SELECT') draw(); else onChange(); });
@@ -606,7 +606,7 @@
     const stop = drunk => save({ ...f, end: now, drunk, pauses: pausesOf(f).map(p => (p.end ? p : { ...p, end: now })) });
     if (f.ml == null) return stop(null);
     dialog({ title: 'How much did she drink?', submit: 'Stop the bottle',
-      body: `${field(`Drunk, of ${f.ml} ml`, 'drunk', 'number', f.ml, `min="0" max="${f.ml}" step="5" required inputmode="numeric"`)}<p class="note" style="margin:0">What she left is counted as thrown away.</p>`,
+      body: `${field(`Drunk, of ${f.ml} ml`, 'drunk', 'number', f.ml, `min="0" max="${f.ml}" step="1" required inputmode="numeric"`)}<p class="note" style="margin:0">What she left is counted as thrown away.</p>`,
       onSubmit: d => stop(Math.min(f.ml, Number(d.drunk))) });
   }
 
@@ -720,7 +720,7 @@
     const form = dlg.querySelector('form');
     dlg.querySelector('[data-cancel]').addEventListener('click', () => dlg.close());
     if (remove) dlg.querySelector('[data-remove]').addEventListener('click', async () => { if (confirm(`${remove}?`)) { await onRemove(); dlg.close(); } });
-    form.addEventListener('submit', async event => { event.preventDefault(); if (!form.reportValidity()) return; const data = Object.fromEntries(new FormData(form)); try { await onSubmit(data, dlg); dlg.close(); } catch { /* the toast said why; the dialog stays */ } });
+    form.addEventListener('submit', async event => { event.preventDefault(); if (!form.reportValidity()) { const bad = form.querySelector(':invalid'); if (bad) { toast(bad.validationMessage); bad.focus(); } return; } const data = Object.fromEntries(new FormData(form)); try { await onSubmit(data, dlg); dlg.close(); } catch { /* the toast said why; the dialog stays */ } });
     dlg.addEventListener('close', () => dlg.remove());
     dlg.showModal();
     return dlg;
@@ -736,7 +736,7 @@
     const rows = isBottle(rec) ? ((rec.from || []).length ? rec.from.map(p => ({ ...p })) : [{ c: '', ml: rec.ml ?? null }]) : fillRows(usualBottle());
     const dlg = dialog({
       title: isNew ? 'A past feed' : 'This feed', remove: isNew ? null : 'Delete this feed',
-      body: `${select(switchesOf(rec).length ? 'Side at the end' : 'Side', 'side', [['left', 'Left'], ['right', 'Right'], ['both', 'Both sides'], ['bottle', 'Bottle']], rec.side)}<div data-bottle ${isBottle(rec) ? '' : 'hidden'}>${bottleBody('In the bottle, from')}${field('She drank (ml), empty if all', 'drunk', 'number', rec.drunk ?? '', 'min="0" max="2000" step="5" inputmode="numeric"')}</div>${switchesOf(rec).length ? `<p class="note" style="margin:-4px 0 10px">${esc(sidesText(rec))}, switched at ${switchesOf(rec).map(w => fmtTime(w.at)).join(', ')}. Changing the side forgets the switches.</p>` : ''}<div class="fields-2">${field('Started', 'start', 'datetime-local', toInput(rec.start), 'required')}${field('Ended', 'end', 'datetime-local', rec.end ? toInput(rec.end) : '', rec.end ? '' : 'placeholder="still going"')}</div>${area('Note', 'note', rec.note, 'rows="2"')}`,
+      body: `${select(switchesOf(rec).length ? 'Side at the end' : 'Side', 'side', [['left', 'Left'], ['right', 'Right'], ['both', 'Both sides'], ['bottle', 'Bottle']], rec.side)}<div data-bottle ${isBottle(rec) ? '' : 'hidden'}>${bottleBody('In the bottle, from')}${field('She drank (ml), empty if all', 'drunk', 'number', rec.drunk ?? '', 'min="0" max="2000" step="1" inputmode="numeric"')}</div>${switchesOf(rec).length ? `<p class="note" style="margin:-4px 0 10px">${esc(sidesText(rec))}, switched at ${switchesOf(rec).map(w => fmtTime(w.at)).join(', ')}. Changing the side forgets the switches.</p>` : ''}<div class="fields-2">${field('Started', 'start', 'datetime-local', toInput(rec.start), 'required')}${field('Ended', 'end', 'datetime-local', rec.end ? toInput(rec.end) : '', rec.end ? '' : 'placeholder="still going"')}</div>${area('Note', 'note', rec.note, 'rows="2"')}`,
       onSubmit: d => {
         const bottle = d.side === 'bottle' ? (rowsOk(rows), { ...fromRows(rows), drunk: d.drunk === '' ? null : Number(d.drunk) }) : {};
         const { ml: _m, drunk: _d, from: _f, ...plain } = rec;
