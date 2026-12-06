@@ -50,6 +50,8 @@ async function unit() {
   assert.equal(bottle.side, 'bottle'); assert.equal(bottle.ml, 90); assert.equal(bottle.drunk, 70); assert.deepEqual(bottle.from, [{ c: 'aaaaaaaa', ml: 60 }]);
   assert.equal('ml' in Maia.SHAPES.feed({ side: 'left', ml: 90 }), false, 'a breastfeed has no ml');
   assert.equal(Maia.SHAPES.feed({ side: 'bottle' }).drunk, null, 'not told yet: all of it');
+  assert.equal(Maia.SHAPES.feed({ side: 'bottle', ml: 90, formula: 60 }).formula, 60, 'a bottle keeps its formula');
+  assert.equal(Maia.SHAPES.feed({ side: 'bottle', ml: 90, formula: 0 }).formula, null, 'no formula is none');
   assert.deepEqual(Maia.SHAPES.pump({ at: '2026-11-07T10:00:00Z', minutes: 20, side: 'up', into: [{ c: 'aaaaaaaa', ml: 120 }] }), { at: '2026-11-07T10:00:00.000Z', minutes: 20, side: 'both', into: [{ c: 'aaaaaaaa', ml: 120 }], note: '' });
   const box = Maia.SHAPES.milk({ no: 12.2, place: 'cellar', moves: [{ at: '2026-11-07T11:00:00Z', to: 'freezer' }, { at: 'x', to: 'fridge' }], thrown: [{ at: '2026-11-07T12:00:00Z', ml: 20 }] });
   assert.equal(box.no, 12); assert.equal(box.place, 'fridge'); assert.equal(box.moves.length, 1); assert.equal(box.thrown[0].ml, 20);
@@ -760,6 +762,18 @@ async function browser() {
     await page.click('a[href="#feeds"]'); await page.waitForSelector('#view-feeds');
     assert.ok(await page.locator('.feed-mark.side-bottle').count() >= 1, 'the bottle is on the strip');
     assert.match(await page.locator('.rhythm-stats').textContent(), /70 mlby bottle/);
+    // Formula: the stock is empty, so a bottle of formula, then it is found again when edited.
+    await page.click('a[href="#today"]'); await page.click('[data-action=start-bottle]'); await page.waitForSelector('dialog [data-rows] select');
+    await page.selectOption('dialog [data-rows] select', 'formula'); await page.fill('dialog [data-k=ml]', '80'); await page.click('dialog button[type=submit]');
+    await page.waitForFunction(() => document.querySelector('#feed-now').textContent === 'Feeding, bottle');
+    assert.match(await page.locator('.timer small').textContent(), /80 ml from formula/);
+    assert.equal(await page.evaluate(() => window.MaiaApp.running().formula), 80, 'the server keeps the formula');
+    await page.click('[data-action=stop-feed]'); await page.waitForSelector('dialog input[name=drunk]'); await page.click('dialog button[type=submit]');
+    await page.waitForSelector('[data-action=start-bottle]');
+    assert.match(await page.locator('#view-today .note').first().textContent(), /Bottle, 80 ml, formula/);
+    await page.click('a[href="#feeds"]'); await page.click('[data-action=edit-feed]'); await page.waitForSelector('dialog [data-rows] select');
+    assert.equal(await page.locator('dialog [data-rows] select').inputValue(), 'formula', 'edited, it is still formula');
+    await page.click('dialog [data-cancel]');
 
     // Leaving clears the cookie.
     await page.click('[data-action=logout]'); await page.waitForSelector('[data-form=login]');

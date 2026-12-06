@@ -68,14 +68,16 @@
     }
     return out.filter(([a, b]) => b > a);
   };
-  // A bottle is a feed with side 'bottle': `ml` in it, `drunk` (null until told: all of it), `from` the containers.
+  // A bottle is a feed with side 'bottle': `ml` in it, `drunk` (null until told: all of it), `from` the containers,
+  // `formula` the ml of formula in it (null for none).
   const isBottle = f => f.side === 'bottle';
   const breastFeeds = () => feeds().filter(f => !isBottle(f));
   const lastBreast = () => breastFeeds().find(f => f.end) || null;
   const drunkOf = f => (isBottle(f) ? (f.drunk ?? f.ml ?? 0) : 0);
   const leftoverOf = f => (isBottle(f) && f.end && f.ml != null ? Math.max(0, f.ml - drunkOf(f)) : 0);
   const breastMs = f => (isBottle(f) ? 0 : feedMs(f));
-  const feedWhat = f => (isBottle(f) ? `Bottle${f.ml != null ? `, ${f.end && f.drunk != null && f.drunk !== f.ml ? `${f.drunk} of ${f.ml}` : f.ml} ml` : ''}` : sidesText(f));
+  const formulaText = f => (!f.formula ? '' : f.formula >= f.ml ? 'formula' : `${f.formula} ml formula`);
+  const feedWhat = f => (isBottle(f) ? `Bottle${f.ml != null ? `, ${f.end && f.drunk != null && f.drunk !== f.ml ? `${f.drunk} of ${f.ml}` : f.ml} ml` : ''}${f.formula ? `, ${formulaText(f)}` : ''}` : sidesText(f));
   // A feed stopped too early can be continued for this long after it ended; the gap becomes a pause.
   const CONTINUE_MS = 60 * 60000;
   const cares = () => all('care').sort((a, b) => new Date(b.at) - new Date(a.at));
@@ -262,7 +264,7 @@
     return `<section class="card" aria-labelledby="feed-now">
       <div class="perch" data-perch>${birdArt()}</div>
       <div class="card-head"><h2 id="feed-now" style="margin:0">${run ? `${isPaused(run) ? 'Paused' : 'Feeding'}, ${isBottle(run) ? 'bottle' : run.side}` : 'Feeding'}</h2>${run ? `<span class="pill">since ${fmtTime(run.start)}</span>` : ''}</div>
-      ${run ? `<div class="timer${isPaused(run) ? ' paused' : ''}" data-feed="${run.id}">${elapsed(feedMs(run))}<small>${isPaused(run) ? `paused at ${fmtTime(pausesOf(run).find(p => !p.end).start)}` : isBottle(run) ? `${run.ml != null ? `${run.ml} ml` : 'bottle'}${(run.from || []).length ? ` from ${run.from.map(p => `#${noOf(p.c)}`).join(', ')}` : ''}` : run.side === 'both' ? 'both sides' : `${run.side} side${switchesOf(run).length ? ` since ${fmtTime(switchesOf(run)[switchesOf(run).length - 1].at)}` : ''}`}</small></div>
+      ${run ? `<div class="timer${isPaused(run) ? ' paused' : ''}" data-feed="${run.id}">${elapsed(feedMs(run))}<small>${isPaused(run) ? `paused at ${fmtTime(pausesOf(run).find(p => !p.end).start)}` : isBottle(run) ? `${run.ml != null ? `${run.ml} ml` : 'bottle'}${(run.from || []).length || run.formula ? ` from ${[...(run.from || []).map(p => `#${noOf(p.c)}`), ...(run.formula ? [formulaText(run)] : [])].join(', ')}` : ''}` : run.side === 'both' ? 'both sides' : `${run.side} side${switchesOf(run).length ? ` since ${fmtTime(switchesOf(run)[switchesOf(run).length - 1].at)}` : ''}`}</small></div>
         <div class="row">${isPaused(run) ? `<button class="btn btn-big btn-primary" type="button" data-action="resume-feed" data-id="${run.id}">${A.icon('play')}Resume</button>` : `<button class="btn btn-big" type="button" data-action="pause-feed" data-id="${run.id}">${A.icon('pause')}Pause</button>`}<button class="btn btn-big btn-bark" type="button" data-action="stop-feed" data-id="${run.id}">${A.icon('stop')}Stop</button></div>
         ${run.side === 'both' || isBottle(run) ? '' : `<div class="row" style="margin-top:8px"><button class="btn btn-big" type="button" data-action="switch-side" data-id="${run.id}">${A.icon(other(run.side))}Switch to ${other(run.side)}</button></div>`}<div class="row" style="margin-top:8px"><button class="btn" type="button" data-action="edit-feed" data-id="${run.id}">${A.icon('pen')}Fix the start or add a note</button></div>`
       : `<p class="note">${last ? `Last feed ${ago(last.end)}: ${feedWhat(last)}, ${duration(feedMs(last))}. Next breast, ${suggest}.` : 'No feed logged yet. Tap a side when she starts.'}</p>
@@ -580,7 +582,8 @@
   }
 
   // The bottle: what goes in, from which containers; then a timer like a breastfeed.
-  const bottleChoices = keep => () => [...usable().map(l => [l.c.id, `${containerLabel(l)}, ${untilText(l.until)}`]), ...keep.filter(id => !usable().some(l => l.c.id === id)).map(id => [id, `#${noOf(id)}`]), ['', 'Not from the stock']];
+  const FORMULA = 'formula';
+  const bottleChoices = keep => () => [...usable().map(l => [l.c.id, `${containerLabel(l)}, ${untilText(l.until)}`]), ...keep.filter(id => id !== FORMULA && !usable().some(l => l.c.id === id)).map(id => [id, `#${noOf(id)}`]), [FORMULA, 'Formula'], ['', 'Other milk, not from the stock']];
   function fillRows(want) {
     const rows = []; let need = want;
     for (const l of usable()) { if (need <= 0) break; const take = Math.min(l.left, need); rows.push({ c: l.c.id, ml: take }); need -= take; }
@@ -590,7 +593,13 @@
   const bottleBody = (label = 'From') => `<div data-rows data-label="${label}"></div><button class="btn btn-ghost" type="button" data-addrow>${A.icon('plus')}From another container too</button><p class="note" data-hint style="margin:6px 0 10px"></p>`;
   const bottleHint = (dlg, rows) => () => { dlg.querySelector('[data-hint]').textContent = `${rows.reduce((s, r) => s + (r.ml || 0), 0)} ml in the bottle.${usable().length ? '' : stock().some(thawing) ? ' Nothing ready: the milk is still thawing.' : ' Nothing in the fridge to take from.'}`; };
   const rowsOk = rows => { if (!rows.length || rows.some(r => !(r.ml > 0))) { toast('Say how many ml.'); throw new Error('ml'); } };
-  const fromRows = rows => ({ ml: rows.reduce((s, r) => s + r.ml, 0), from: rows.filter(r => r.c).map(r => ({ c: r.c, ml: r.ml })) });
+  const fromRows = rows => ({ ml: rows.reduce((s, r) => s + r.ml, 0), from: rows.filter(r => r.c && r.c !== FORMULA).map(r => ({ c: r.c, ml: r.ml })), formula: rows.filter(r => r.c === FORMULA).reduce((s, r) => s + r.ml, 0) || null });
+  // A bottle's lines again: its containers, its formula, and the rest as other milk.
+  const bottleRows = f => {
+    const rows = [...(f.from || []).map(p => ({ ...p })), ...(f.formula ? [{ c: FORMULA, ml: f.formula }] : [])];
+    const rest = (f.ml ?? 0) - rows.reduce((s, r) => s + r.ml, 0);
+    return rest > 0 || !rows.length ? [...rows, { c: '', ml: rest > 0 ? rest : f.ml ?? null }] : rows;
+  };
   function bottleStart() {
     if (running()) return;
     const rows = fillRows(usualBottle());
@@ -730,13 +739,13 @@
     const isNew = !rec;
     rec = rec || { side: lastBreast() && lastBreast().side === 'left' ? 'right' : 'left', start: new Date(Date.now() - 15 * 60000).toISOString(), end: new Date().toISOString(), note: '' };
     // A bottle's containers and amounts; a bottle without a stock record keeps its ml on one free line.
-    const rows = isBottle(rec) ? ((rec.from || []).length ? rec.from.map(p => ({ ...p })) : [{ c: '', ml: rec.ml ?? null }]) : fillRows(usualBottle());
+    const rows = isBottle(rec) ? bottleRows(rec) : fillRows(usualBottle());
     const dlg = dialog({
       title: isNew ? 'A past feed' : 'This feed', remove: isNew ? null : 'Delete this feed',
       body: `${select(switchesOf(rec).length ? 'Side at the end' : 'Side', 'side', [['left', 'Left'], ['right', 'Right'], ['both', 'Both sides'], ['bottle', 'Bottle']], rec.side)}<div data-bottle ${isBottle(rec) ? '' : 'hidden'}>${bottleBody('In the bottle, from')}${field('She drank (ml), empty if all', 'drunk', 'number', rec.drunk ?? '', 'min="0" max="2000" step="1" inputmode="numeric"')}</div>${switchesOf(rec).length ? `<p class="note" style="margin:-4px 0 10px">${esc(sidesText(rec))}, switched at ${switchesOf(rec).map(w => fmtTime(w.at)).join(', ')}. Changing the side forgets the switches.</p>` : ''}<div class="fields-2">${field('Started', 'start', 'datetime-local', toInput(rec.start), 'required')}${field('Ended', 'end', 'datetime-local', rec.end ? toInput(rec.end) : '', rec.end ? '' : 'placeholder="still going"')}</div>${area('Note', 'note', rec.note, 'rows="2"')}`,
       onSubmit: d => {
         const bottle = d.side === 'bottle' ? (rowsOk(rows), { ...fromRows(rows), drunk: d.drunk === '' ? null : Number(d.drunk) }) : {};
-        const { ml: _m, drunk: _d, from: _f, ...plain } = rec;
+        const { ml: _m, drunk: _d, from: _f, formula: _fo, ...plain } = rec;
         return save({ ...plain, type: 'feed', side: d.side, ...bottle, switches: d.side === rec.side ? switchesOf(rec) : [], start: fromInput(d.start), end: fromInput(d.end), note: d.note.trim() });
       },
       onRemove: () => save({ id: rec.id, deleted: true }),
