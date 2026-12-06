@@ -7,6 +7,7 @@ import Toybox.WatchUi;
 class MilkFlow {
     hidden var model as MilkModel;
     hidden var pumped as Number = 0;  // the amount chosen for a pumping, while choosing where
+    hidden var given as Number = 0;   // the amount chosen for a bottle, while choosing what is in it
     hidden var picked as Dictionary? = null; // the container chosen in the stock list
 
     function initialize(m as MilkModel) {
@@ -61,8 +62,26 @@ class MilkFlow {
         push(new AmountView(title, model.num("usual", 90), 10, 500, hint, "Start", Pal.BOTTLE, method(:onBottle)));
     }
 
+    // Then what is in it: the stock (oldest first), formula, or the stock topped up.
     function onBottle(ml as Number) as Void {
-        model.giveBottle(ml);
+        given = ml;
+        var ready = model.num("usable", 0);
+        var menu = new WatchUi.Menu2({ :title => ml + " ml of" });
+        if (ready >= ml) {
+            menu.addItem(new WatchUi.MenuItem("Milk from the stock", "oldest first", "stock", {}));
+        } else if (ready > 0) {
+            menu.addItem(new WatchUi.MenuItem("Stock + formula", ready + " ml + " + (ml - ready) + " formula", "stock+formula", {}));
+            menu.addItem(new WatchUi.MenuItem("Stock + other milk", ready + " ml from the stock", "stock", {}));
+        } else {
+            menu.addItem(new WatchUi.MenuItem("Other milk", "not from the stock", "stock", {}));
+        }
+        menu.addItem(new WatchUi.MenuItem("Formula", "all of it", "formula", {}));
+        WatchUi.pushView(menu, new MilkMenuDelegate(method(:onFill)), WatchUi.SLIDE_LEFT);
+    }
+
+    function onFill(id) as Void {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        model.giveBottle(given, id as String);
     }
 
     function stopBottle() as Void {

@@ -232,8 +232,9 @@ class MilkModel {
         send({ "action" => "pump", "ml" => ml, "into" => into });
     }
 
-    function giveBottle(ml as Number) as Void {
-        send({ "action" => "bottle", "ml" => ml });
+    // `fill`: "stock", "formula" or "stock+formula" (the stock, the rest formula).
+    function giveBottle(ml as Number, fill as String) as Void {
+        send({ "action" => "bottle", "ml" => ml, "fill" => fill });
     }
 
     function stopBottle(drunk as Number?) as Void {

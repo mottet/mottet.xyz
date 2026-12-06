@@ -192,6 +192,16 @@ async function watchMilk() {
     const old = Maia.milkSummary(s, Date.parse('2026-11-07T13:00:00Z'));
     assert.equal(old.total, 50); assert.equal(old.usable, 0); assert.deepEqual(old.joinable.map(j => j.no), [7]);
     assert.equal(Maia.milkAction(s, { action: 'bottle', ml: 60 }, new Date('2026-11-07T13:00:00Z')).recs[0].from.length, 0, 'past its time: not from the stock');
+    // Formula from the watch: all of it, or what the stock lacks; a watch that does not say gets none.
+    const give = (body, at = '2026-11-07T10:00:00Z') => Maia.milkAction(s, { action: 'bottle', ...body }, new Date(at));
+    let g = give({ ml: 80, fill: 'formula' });
+    assert.deepEqual([g.recs[0].from, g.recs[0].formula, g.said], [[], 80, 'Formula']);
+    g = give({ ml: 80, fill: 'stock+formula' });
+    assert.deepEqual([g.recs[0].from, g.recs[0].formula, g.said], [[{ c: 'mmmmmmmm', ml: 50 }], 30, 'From #7 + 30 ml formula']);
+    g = give({ ml: 80 });
+    assert.deepEqual([g.recs[0].formula, g.said], [null, 'From #7 + 30 ml']);
+    s.put(give({ ml: 80, fill: 'formula' }).recs[0]);
+    assert.equal(Maia.milkSummary(s, Date.parse('2026-11-07T10:05:00Z')).running.formula, 80, 'the running bottle says its formula');
   } finally { server.close(); }
 }
 

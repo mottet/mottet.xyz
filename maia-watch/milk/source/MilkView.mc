@@ -164,6 +164,9 @@ class MilkView extends WatchUi.View {
         var what = (paused ? "Resting · " : "") + "Bottle" + (run["ml"] instanceof Number ? " · " + run["ml"] + " ml" : "");
         dc.drawText(cx, h * 44 / 100, Graphics.FONT_TINY, what, center);
         var from = MilkFmt.nos(run["from"]);
+        if (run["formula"] instanceof Number) {
+            from += (from.length() > 0 ? " + " : "") + "formula";
+        }
         dc.setColor(Pal.INK3, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 53 / 100, Graphics.FONT_XTINY, (from.length() > 0 ? "from " + from + " · " : "") + "since " + Fmt.time(run["start"] as Number), center);
     }

@@ -238,7 +238,7 @@ function milkSummary(store, now = Date.now()) {
     }),
     joinable: joinable.slice(0, 4).map(l => ({ id: l.c.id, no: l.c.no, left: l.left })),
     // Any feed running: a bottle shows its clock, a breastfeed only keeps the bottle button off.
-    running: run ? { id: run.id, side: run.side, start: secs(run.start), active: Math.floor(activeMs(run, now) / 1000), paused: isPaused(run), ...(run.side === 'bottle' ? { ml: run.ml ?? null, from: (run.from || []).map(p => noOf(p.c)) } : {}) } : null,
+    running: run ? { id: run.id, side: run.side, start: secs(run.start), active: Math.floor(activeMs(run, now) / 1000), paused: isPaused(run), ...(run.side === 'bottle' ? { ml: run.ml ?? null, from: (run.from || []).map(p => noOf(p.c)), ...(run.formula ? { formula: run.formula } : {}) } : {}) } : null,
   };
 }
 // One milk action from the watch: the records to write and a word to show, or why not.
@@ -276,12 +276,17 @@ function milkAction(store, body, now = new Date()) {
   if (action === 'bottle') {
     if (run) return { status: 409, error: 'A feed is already running.' };
     if (!(amount > 0)) return { status: 400, error: 'Say how many ml.' };
-    // As the phone fills it: the oldest usable milk first; what the stock lacks is not from it.
+    // `fill`: 'formula' is all formula; otherwise, as the phone fills it, the oldest
+    // usable milk first, and what the stock lacks is formula ('stock+formula') or
+    // other milk ('stock', and a watch that does not say).
+    const fill = ['formula', 'stock+formula'].includes(body.fill) ? body.fill : 'stock';
     const from = []; let need = amount;
-    for (const l of usable) { if (need <= 0) break; const take = Math.min(l.left, need); from.push({ c: l.c.id, ml: take }); need -= take; }
-    const rec = { id: newId(), type: 'feed', at, ...SHAPES.feed({ side: 'bottle', ml: amount, drunk: null, from, start: at, end: null }) };
+    if (fill !== 'formula') for (const l of usable) { if (need <= 0) break; const take = Math.min(l.left, need); from.push({ c: l.c.id, ml: take }); need -= take; }
+    const formula = fill === 'stock' ? 0 : need;
+    const rec = { id: newId(), type: 'feed', at, ...SHAPES.feed({ side: 'bottle', ml: amount, drunk: null, from, formula, start: at, end: null }) };
     const nos = from.map(p => `#${store.records.get(p.c).no}`).join(' ');
-    return { recs: [rec], said: from.length ? `From ${nos}${need > 0 ? ` + ${need} ml` : ''}` : 'Not from the stock' };
+    const rest = need > 0 ? (formula ? `${need} ml formula` : `${need} ml`) : '';
+    return { recs: [rec], said: from.length ? `From ${nos}${rest ? ` + ${rest}` : ''}` : formula ? 'Formula' : 'Not from the stock' };
   }
   if (action === 'stop-bottle') {
     if (!run || run.side !== 'bottle') return { status: 409, error: 'No bottle is running.' };

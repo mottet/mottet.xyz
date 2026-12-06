@@ -61,9 +61,11 @@ and shows up at once on both phones, in the strips and in the reminders.
     today that is still out or in the fridge. The site numbers a new one and
     the screen says `Write #5 on it`.
   - *Give*: the ml in it (the last bottle's to start with, with what she
-    drinks per bottle on average under the title, counted as on the Milk tab); the site fills
-    it from the oldest milk that is not frozen and not past its time, as the
-    phone does, and says `From #4 #2`. Its clock runs on the screen with
+    drinks per bottle on average under the title, counted as on the Milk tab), then
+    what is in it: milk from the stock, formula, or, when the stock holds
+    less than that, the stock topped up with formula or with other milk. The
+    site fills it from the oldest milk that is not frozen and not past its
+    time, as the phone does, and says `From #4 #2` or `From #4 + 30 ml formula`. Its clock runs on the screen with
     **Stop**, which asks what she drank (what she left counts as thrown).
     Give is grey while a breastfeed runs.
   - *Stock* (swipe up, or the menu): every container, soonest to expire
