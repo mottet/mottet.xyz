@@ -298,6 +298,11 @@ function milkAction(store, body, now = new Date()) {
   return { status: 400, error: 'Unknown action.' };
 }
 
+// Reminders go out only from the systemd service (which sets INVOCATION_ID), from a
+// check that catches them itself (`send`), or when MAIA_PUSH=on says so; MAIA_PUSH=off
+// silences even those. A server started by hand on the live data never sends.
+const remindersLive = (options, env) => Boolean(options.send || env.INVOCATION_ID || env.MAIA_PUSH === 'on') && env.MAIA_PUSH !== 'off';
+
 module.exports = function maia(options = {}) {
   // MAIA_DATA and MAIA_SECRETS let a check run against a folder of its own.
   const dir = options.dir || process.env.MAIA_DATA || path.join(__dirname, 'data', 'maia');
@@ -306,9 +311,7 @@ module.exports = function maia(options = {}) {
   const fonts = options.fonts || path.join(__dirname, 'public', 'assets', 'fonts');
   const store = openStore(dir);
   // Reminders by Web Push; a check passes its own `send` to catch what goes out.
-  // Reminders go out only from the systemd service (which sets INVOCATION_ID), from a
-  // check that catches them itself, or when MAIA_PUSH=on says so: never from a spare server.
-  const live = Boolean(options.send || process.env.INVOCATION_ID || process.env.MAIA_PUSH === 'on') && process.env.MAIA_PUSH !== 'off';
+  const live = remindersLive(options, process.env);
   const push = createPush({ dir, store, timezone: FACTS.timezone, send: options.send, live, log: options.log || (m => console.error(`[maia] ${m}`)) });
   const router = express.Router();
   const failures = new Map(); // address -> [timestamps]
@@ -551,3 +554,4 @@ module.exports.watchSummary = watchSummary;
 module.exports.watchAction = watchAction;
 module.exports.milkSummary = milkSummary;
 module.exports.milkAction = milkAction;
+module.exports.remindersLive = remindersLive;

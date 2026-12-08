@@ -673,3 +673,37 @@ running at the same time.
 The tracked nginx configuration serves hashed artwork directly with immutable
 one-year caching and configures compression for JavaScript and CSS. Other requests,
 including the game HTML, are proxied to the application.
+
+# Property checks
+
+`scripts/props-*.cjs` turn the bugs fixed so far into rules that must hold for
+any input, tried on many made-up cases with fast-check. Each property names the
+commit whose bug it keeps away. They live beside the example-based checks, not
+in them: those say what one case does; these say what may never happen.
+
+fast-check 3 (CommonJS: the server runs Node 18, and fast-check 4 is ESM only)
+sits in the test tools folder with Playwright:
+`npm i fast-check@3 --prefix /tmp/malik-test-tools`. Run, for example,
+`HOUSE_TEST_TOOLS=/tmp/malik-test-tools/node_modules npm run props:maia`
+(`--unit` for the Node rules alone, `--browser` for the page). Every run uses a
+new seed and prints it; `PROPS_SEED=<seed>` replays a failure, and
+`PROPS_RUNS=3` tries three times as many cases (0.3 for a quick pass). The
+browser part starts its own server with its own data folder and passwords, on
+a spare port, with reminders off; it never reads the live records.
+
+Each property was checked against its bug: put back in a copy of the
+repository, the old code makes it fail.
+
+Maïa (`props-maia.cjs`): reminders for no feed at 2 h 30 then every 30 min and
+none after 12 h (e943b6c, 84b6383); the long-feed reminder leaves finished
+pauses out and counts an open one (f13eb6e); a hand-started server never sends,
+sets no timer and tells no journal (b95ffcc); a bottle, from the phone or the
+watch, takes only milk that is not frozen, thawed through and in date, thawing
+takes twelve hours and milk taken out never keeps longer than where it was
+(aea1e78); the Milk tab and maia-push.js (the watch and the reminders) count
+the same stock; the strips draw only the time at the breast and agree with the
+clock (9efa54c); every whole number in a number box's range is accepted and a
+form that will not save says why (f0ddedb); no text pushes anything past a
+390 px phone's edge, measured against the screen since a phone zooms out to fit
+a wider page (cae9228); every icon the page names exists (cae9228).
+

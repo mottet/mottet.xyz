@@ -454,7 +454,7 @@
   const placeOf = l => (thawing(l) ? 'thawing' : PLACE[l.c.place]);
   const stock = () => [...milkLedger().values()].filter(l => l.left > 0).sort((a, b) => (a.until ?? Infinity) - (b.until ?? Infinity));
   // What a bottle can be filled from: not frozen, thawed through, not past its time, oldest first.
-  const usable = () => stock().filter(l => l.c.place !== 'freezer' && !thawing(l) && (l.until == null || l.until > Date.now()));
+  const usable = () => stock().filter(l => l.c.place !== 'freezer' && !thawing(l) && (l.ready == null || l.ready <= Date.now()) && (l.until == null || l.until > Date.now()));
   const untilText = ms => { if (ms == null) return ''; const left = ms - Date.now(); if (left <= 0) return 'expired'; const m = Math.round(left / 60000); return m < 60 ? `${m} min left` : m < 48 * 60 ? `${Math.floor(m / 60)} h left` : `${Math.floor(m / 1440)} days left`; };
   const untilClass = ms => (ms == null ? '' : ms <= Date.now() ? ' expired' : ms - Date.now() < 12 * MILK_H ? ' soon' : '');
   const containerLabel = l => `#${l.c.no} · ${l.left} ml · ${placeOf(l)}`;
