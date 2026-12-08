@@ -9,11 +9,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
-const { fc, need, prop, finish } = require('./props-tools.cjs');
+const { fc, need, prop, finish, freePort } = require('./props-tools.cjs');
 
 (async () => {
   const { chromium } = need('playwright');
-  const PORT = 8092, scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'board-props-'));
+  const PORT = await freePort(), scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'board-props-'));
   // The house's server mounts Maïa too: give it a data folder of its own and no reminders.
   const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), MAIA_DATA: scratch, MAIA_SECRETS: path.join(scratch, 'none.json'), MAIA_PUSH: 'off', INVOCATION_ID: '' }, stdio: 'ignore' });
   const ping = () => new Promise((ok, no) => http.get(`http://127.0.0.1:${PORT}/`, r => { r.resume(); ok(); }).on('error', no));

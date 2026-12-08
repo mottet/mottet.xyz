@@ -6,7 +6,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const { fc, need, prop, finish } = require('./props-tools.cjs');
+const { fc, need, prop, finish, freePort } = require('./props-tools.cjs');
 const os = require('node:os');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
@@ -87,7 +87,7 @@ const read = file => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
 async function browser(index, hubNodes, keys) {
   console.log('Flux, the page at any width');
   const { chromium } = need('playwright');
-  const PORT = 8095, scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'flux-props-'));
+  const PORT = await freePort(), scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'flux-props-'));
   // The house's server mounts Maïa too: give it a data folder of its own and no reminders.
   const server = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), MAIA_DATA: scratch, MAIA_SECRETS: path.join(scratch, 'none.json'), MAIA_PUSH: 'off', INVOCATION_ID: '' }, stdio: 'ignore' });
   const ping = () => new Promise((ok, no) => http.get(`http://127.0.0.1:${PORT}/`, r => { r.resume(); ok(); }).on('error', no));

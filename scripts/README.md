@@ -694,6 +694,11 @@ a spare port, with reminders off; it never reads the live records.
 Each property was checked against its bug: put back in a copy of the
 repository, the old code makes it fail.
 
+`npm run props` runs them all with one seed (about two minutes). Each starts
+its own server of the house on a port the system gives it, with a Maïa data
+folder of its own and reminders off: a fixed port may already be another
+service of this machine.
+
 Maïa (`props-maia.cjs`): reminders for no feed at 2 h 30 then every 30 min and
 none after 12 h (e943b6c, 84b6383); the long-feed reminder leaves finished
 pauses out and counts an open one (f13eb6e); a hand-started server never sends,
@@ -738,4 +743,24 @@ page lends to the checks): a journey between rooms that share a way turns at
 their fork, shorter than by the hall and never near it, and rooms that share
 nothing meet in the hall (7c6bd25); every journey is one walk, jumping only
 across the hall's floor or a landing, and the same length both ways.
+
+Glyphs (`props-glyphs.cjs`, after one real round so the page draws its own
+badges): at any size and scroll, with up to four badges a side, no badge covers
+a caster's figure and the sound button keeps off the arena (ad4e161).
+
+The hall (`props-house.cjs`): at any size from 700 px tall, on either floor,
+the whole hall shows without scrolling, in proportion, never scrolling
+sideways (abff12b).
+
+Fixed bugs that are not properties, and why: the share sheet Firefox for
+Android raised again (7b5b58b) is that browser's own behaviour, which
+Playwright's Firefox does not have; the watch apps' fixes (9d29b47 glance
+lines, 3ebbc1d and 04d4fa4 on Vitrine) need the Connect IQ simulator, which
+this machine lacks; a stair clipped at the cornice and a cast pose drawn in
+pieces (abff12b, ad4e161) are drawing faults that only a picture comparison
+would see; a tap on an attached photo taking it back (851ed1a) is kept by the
+example check, as a property it would need photos uploaded on every case;
+the Salamander's loyalty (6683c70) is a balance choice the duel's simulation
+already watches; a0afef4 and 791874d fixed file paths, with no behaviour to
+state.
 

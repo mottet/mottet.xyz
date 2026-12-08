@@ -11,9 +11,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
-const { fc, need, prop, finish } = require('./props-tools.cjs');
+const { fc, need, prop, finish, freePort } = require('./props-tools.cjs');
 
-const PORT = 8094;
+let PORT = 0;
 const { io } = need('socket.io-client');
 let server = null, exited = null, stderr = '', sockets = [];
 
@@ -22,7 +22,7 @@ async function boot() {
   sockets = [];
   if (server && exited === null) server.kill();
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'ur-props-'));
-  exited = null; stderr = '';
+  exited = null; stderr = ''; PORT = await freePort();
   // The house's server mounts Maïa too: give it a data folder of its own and no reminders.
   server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), MAIA_DATA: scratch, MAIA_SECRETS: path.join(scratch, 'none.json'), MAIA_PUSH: 'off', INVOCATION_ID: '' }, stdio: ['ignore', 'ignore', 'pipe'] });
   server.stderr.on('data', d => { stderr += d; });

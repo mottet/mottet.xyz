@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
-const { fc, need, prop, finish } = require('./props-tools.cjs');
+const { fc, need, prop, finish, freePort } = require('./props-tools.cjs');
 const Maia = require('../maia-server.js');
 const Push = require('../maia-push.js');
 
@@ -180,7 +180,7 @@ async function unit() {
 async function browser() {
   console.log('Maïa, the page');
   const { chromium } = need('playwright');
-  const PORT = 8099, data = tmp(), secretsFile = path.join(tmp(), 'secrets.json');
+  const PORT = await freePort(), data = tmp(), secretsFile = path.join(tmp(), 'secrets.json');
   fs.writeFileSync(secretsFile, JSON.stringify({ parents: 'the-parents-word', family: 'the-family-word', cookieSecret: 'p'.repeat(40) }));
   const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), MAIA_DATA: data, MAIA_SECRETS: secretsFile, MAIA_PUSH: 'off', INVOCATION_ID: '' }, stdio: 'ignore' });
   const ping = () => new Promise((ok, no) => http.get(`http://127.0.0.1:${PORT}/`, r => { r.resume(); ok(); }).on('error', no));

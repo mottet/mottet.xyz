@@ -41,4 +41,12 @@ function finish(title) {
   process.exitCode = bad.length ? 1 : 0;
 }
 
-module.exports = { fc, need, prop, finish, seed };
+// A port nobody listens on, from the system: a fixed one may already be a
+// service of this machine, and a check would then talk to it.
+const freePort = () => new Promise((ok, no) => {
+  const srv = require('node:net').createServer();
+  srv.unref(); srv.on('error', no);
+  srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => ok(port)); });
+});
+
+module.exports = { fc, need, prop, finish, seed, freePort };
