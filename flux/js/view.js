@@ -121,33 +121,32 @@ export function buildView(model, state, { root = HUB, pooled = false } = {}) {
   // A budget: receipts are not earmarked, so when the State is opened into
   // its missions the money first reaches the State as a whole, then each
   // mission gets what it spends (its own official credits), then the
-  // beneficiaries. The State's own node sits in a column of its own.
+  // beneficiaries. The State's own node sits in a column of its own. What no
+  // mission carries (the prélèvements sur recettes) stays a "non ventilé"
+  // line beside the missions, paid in the same way, so nothing is lost.
   if (pooled && roll.hubOpen.has(hubRoot)) {
     columns = 4;
     const stateId = `apu:${hubRoot}`;
     const n = model.node(hubRoot);
-    nodes.unshift({ id: stateId, node: root, base: root, column: 1, side: 'apu', label: n.label, short: n.short, sector: sectorOf(model, root), level: n.level, canExpand: false, expanded: true, pass: true });
+    nodes.unshift({ id: stateId, node: hubRoot, base: hubRoot, column: 1, side: 'apu', label: n.label, short: n.short, sector: sectorOf(model, root), level: n.level, canExpand: false, expanded: true, pass: true });
     for (const x of nodes) if (x.column === 1 && x.id !== stateId) x.column = 2; else if (x.column === 2) x.column = 3;
     const out = new Map();
-    ribbons = ribbons.filter(r => !(r.from === `apu:${hubRoot}.*`)).map(r => {
+    ribbons = ribbons.map(r => {
       if (r.side === 'payeurs') return { ...r, to: stateId, key: `${r.from}>${stateId}` };
       out.set(r.from, (out.get(r.from) || 0) + r.keur);
       return r;
     });
-    const unsplitIn = roll.ribbons.filter(r => r.side === 'payeurs' && r.to === `${hubRoot}.*`);
     // Merge payer ribbons that now share the same ends.
     const merged = new Map();
     for (const r of ribbons) { const k = r.key; if (merged.has(k)) { const m = merged.get(k); m.keur += r.keur; m.edges = m.edges.concat(r.edges); const ops = new Map(m.ops.map(o => [o.op, { ...o }])); for (const o of r.ops) { const x = ops.get(o.op); if (x) x.keur += o.keur; else ops.set(o.op, { ...o }); } m.ops = Array.from(ops.values()).sort((a, b) => b.keur - a.keur); } else merged.set(k, { ...r, ops: r.ops.map(o => ({ ...o })), edges: r.edges.slice() }); }
     ribbons = Array.from(merged.values());
-    for (const x of nodes) if (x.column === 2 && !x.unsplit) {
+    for (const x of nodes) if (x.column === 2) {
       const keur = out.get(x.id) || 0;
       if (keur > 0) ribbons.push({ key: `${stateId}>${x.id}`, from: stateId, to: x.id, keur, side: 'credits', sector: sectorOf(model, hubRoot), ops: [{ op: 'CREDITS', label: 'Crédits ouverts (somme des dépenses de la ligne)', keur }], edges: ribbons.filter(r => r.from === x.id).flatMap(r => r.edges) });
     }
-    nodes.splice(nodes.findIndex(x => x.id === `apu:${hubRoot}.*`) >>> 0, nodes.some(x => x.id === `apu:${hubRoot}.*`) ? 1 : 0);
-    void unsplitIn;
   }
-  // A pooled basis under focus: the focused line is paid by the budget as a whole.
-  if (pooled && focus && !roll.hubOpen.has(hubRoot)) {
+  // A pooled basis under focus: the focused line is paid by the budget as a whole, opened or not.
+  if (pooled && focus) {
     const stateId = `payeurs:${root}`;
     const n = model.node(root);
     const out = ribbons.filter(r => r.side === 'benef').reduce((s, r) => s + r.keur, 0);

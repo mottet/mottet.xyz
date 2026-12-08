@@ -115,6 +115,8 @@ export class Model {
     const kids = (e, split) => (split === 'op' ? (shard.kids.get(`${e.id}|op`) || []) : (shard.kids.get(`${e.id}|${split}`) || []).concat(split === 'to' || split === 'from' ? [] : []));
     // The hub-side split may be named after the direction the parent had before it was flipped: take both.
     const hubKids = e => (shard.kids.get(`${e.id}|to`) || []).concat(shard.kids.get(`${e.id}|from`) || []);
+    // An end refines a hub node when it is strictly inside it; the pool sits under the hub in the tree but never refines it.
+    const refines = (id, end) => id !== end && !this.isPool(id) && this.within(id, end);
     const sideExpanded = view.side.expanded;
     const picked = [];
 
@@ -126,7 +128,7 @@ export class Model {
         if (hubCut.open.has(end)) {
           // A child refines the hub end when its own hub end is strictly finer; a child that keeps the hub end and
           // refines the counterpart (benefits by risk under a régime, say) belongs to step 2.
-          const k = hubKids(e).filter(c => (c.to !== end && this.within(c.to, end)) || (c.from !== end && this.within(c.from, end)));
+          const k = hubKids(e).filter(c => refines(c.to, end) || refines(c.from, end));
           if (k.length) { for (const c of k) walk(c, state); return; }
           picked.push({ edge: e, unsplit: hs }); return;
         }
@@ -167,7 +169,7 @@ export class Model {
         const descend = (e, side) => {
           if (inside(e, side)) { walk(useAltFor(e) || e, {}); return; }
           if (!this.within(cutRoot, e[side])) return; // leads elsewhere
-          for (const c of hubKids(e)) { const cs = c.to !== e[side] && this.within(c.to, e[side]) ? 'to' : (c.from !== e[side] && this.within(c.from, e[side]) ? 'from' : null); if (cs) descend(c, cs); }
+          for (const c of hubKids(e)) { const cs = refines(c.to, e[side]) ? 'to' : (refines(c.from, e[side]) ? 'from' : null); if (cs) descend(c, cs); }
         };
         const useAltFor = () => null;
         descend(r, hs0);

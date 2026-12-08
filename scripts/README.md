@@ -707,3 +707,18 @@ form that will not save says why (f0ddedb); no text pushes anything past a
 390 px phone's edge, measured against the screen since a phone zooms out to fit
 a wider page (cae9228); every icon the page names exists (cae9228).
 
+Flux (`props-flux.cjs`, on the committed release): every hub node of any view
+(year, basis, hub level, open branches, focus) gets in and gives out exactly
+its stored totals; in a budget, any line below the State is paid what it
+spends (24444f2). The rule found three faults, now fixed: under a focus, the
+pool passed for a refinement of the hub end again, so the communes lost
+1.6 Md€ of taxes paid to other administrations; an opened State budget
+dropped its prélèvements sur recettes (67.5 Md€), now a "non ventilé" line
+beside the missions; a focused mission, opened, had no funding. With
+operations shown it is still known to fail: capital transfers (D9) at the
+consolidated level are walked into their gross split by counterpart and come
+out 15.8 Md€ too big, which needs the pipeline. A second pool node would
+exercise the rest of 24444f2; the release has one. At any width from 320 to
+1400 px, every bar tall enough for a label has one, inside the screen
+(33baea1). `--unit` skips the page.
+

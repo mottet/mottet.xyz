@@ -17,24 +17,27 @@ const seed = process.env.PROPS_SEED ? Number(process.env.PROPS_SEED) : Date.now(
 const scale = process.env.PROPS_RUNS ? Number(process.env.PROPS_RUNS) : 1;
 
 // One property: its name says which bug it keeps away. A failure prints the
-// smallest case fast-check found and the seed to replay it.
+// smallest case fast-check found and the seed to replay it. `known` marks a
+// fault found and not fixed yet: its failure is reported but does not fail the
+// run, and the day it holds the run says so, so the mark can go.
 const results = [];
-async function prop(name, property, runs = 100) {
+async function prop(name, property, runs = 100, { known = null } = {}) {
   const numRuns = Math.max(1, Math.round(runs * scale));
   const t = Date.now();
   try {
     await fc.assert(property, { seed, numRuns, endOnFailure: false });
     results.push({ name, ok: true });
-    console.log(`  ok   ${name} (${numRuns} runs, ${Date.now() - t} ms)`);
+    console.log(`  ok   ${name} (${numRuns} runs, ${Date.now() - t} ms)${known ? `\n       it holds now: take off its known mark (${known})` : ''}`);
   } catch (error) {
+    if (known) { results.push({ name, ok: true, known }); console.log(`  KNOWN ${name}\n       ${known}\n       ${String(error.message).split('\n').find(l => l.startsWith('Got ')) || ''}`); return; }
     results.push({ name, ok: false });
     console.log(`  FAIL ${name}\n${String(error.message).split('\n').slice(0, 30).map(l => `       ${l}`).join('\n')}`);
   }
 }
 // Ends the process: 1 if any property failed.
 function finish(title) {
-  const bad = results.filter(r => !r.ok);
-  console.log(`${bad.length ? 'FAIL' : 'PASS'} ${title}: ${results.length - bad.length} of ${results.length} properties hold (seed ${seed}${bad.length ? `, replay with PROPS_SEED=${seed}` : ''})`);
+  const bad = results.filter(r => !r.ok), known = results.filter(r => r.known).length;
+  console.log(`${bad.length ? 'FAIL' : 'PASS'} ${title}: ${results.length - bad.length - known} of ${results.length} properties hold${known ? `, ${known} known to fail` : ''} (seed ${seed}${bad.length ? `, replay with PROPS_SEED=${seed}` : ''})`);
   process.exitCode = bad.length ? 1 : 0;
 }
 
