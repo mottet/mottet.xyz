@@ -90,6 +90,8 @@
     while (k < a.length && k < b.length && a[k] === b[k]) k++;
     return measure([...a.slice(k).reverse().flatMap(way => [...way.samples].reverse()), ...b.slice(k).flatMap(way => way.samples)]);
   };
+  // For the checks: the journeys the pawn walks, and the ways each room's route takes.
+  window.HouseBoard = { journey, routes: Object.fromEntries(rooms.map(room => [room.id, room.route.map(way => way.id)])), hall: HALL, hallR, landings, landingR };
 
   const defs = `<defs>
     <linearGradient id="w-wood" x2="1" y2=".15"><stop stop-color="#3d2b1f"/><stop offset=".25" stop-color="#7d523a"/><stop offset=".5" stop-color="#5a3c2a"/><stop offset=".75" stop-color="#8a6042"/><stop offset="1" stop-color="#34271c"/></linearGradient>

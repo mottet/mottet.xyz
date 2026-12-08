@@ -121,32 +121,31 @@ function newConnection(socket) {
 	function mouseMsg(data) {
 		socket.broadcast.emit('mouse', data);
 	}
+	// A pawn stays on the 800 x 800 board. Anything else a client sends (a
+	// fractional or out-of-range index, a coordinate that is not a number) is
+	// dropped: pieceArray[1.5] is undefined, and writing to it stopped the
+	// whole server, every site in it.
 	function movingUrPieceMsg(data) {
-		if (data.index >= 0 && data.index < pieceArray.length) {
-			if (data.x < 0) {
-				data.x = 0;
-			} else if (data.x > 800) {
-				data.x = 800
-			}
-			if (data.y < 0) {
-				data.y = 0;
-			} else if (data.y > 800) {
-				data.y = 800
-			}
-			pieceArray[data.index].x = data.x;
-			pieceArray[data.index].y = data.y;
-			socket.broadcast.emit('movingUrPiece', data);
-		}
+		if (!data || typeof data !== 'object') return;
+		const index = data.index, x = Number(data.x), y = Number(data.y);
+		if (!Number.isInteger(index) || index < 0 || index >= pieceArray.length) return;
+		if (typeof data.x !== 'number' || typeof data.y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) return;
+		const onBoard = v => Math.min(800, Math.max(0, v));
+		pieceArray[index].x = onBoard(x);
+		pieceArray[index].y = onBoard(y);
+		socket.broadcast.emit('movingUrPiece', { index, x: pieceArray[index].x, y: pieceArray[index].y });
 	}
 	function getUrPiecesMsg() {
 		socket.emit('getUrPieces', pieceArray);
 	}
+	// A client may send anything, or nothing: read it without trusting it.
 	function rollingUrDicesMsg(data) {
+		const isRolling = Boolean(data && data.isRolling);
 		let resultDices;
-		if (!data.isRolling)
-			resultDices = dices[Math.floor(Math.random() * dices.length)];;
+		if (!isRolling)
+			resultDices = dices[Math.floor(Math.random() * dices.length)];
 		data = {
-			isRolling: data.isRolling,
+			isRolling,
 			resultDices
 		};
 

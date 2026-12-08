@@ -89,7 +89,7 @@ async function browser(index, hubNodes, keys) {
   const { chromium } = need('playwright');
   const PORT = 8095, scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'flux-props-'));
   // The house's server mounts Maïa too: give it a data folder of its own and no reminders.
-  const server = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), MAIA_DATA: scratch, MAIA_SECRETS: path.join(scratch, 'none.json'), MAIA_PUSH: 'off' }, stdio: 'ignore' });
+  const server = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), MAIA_DATA: scratch, MAIA_SECRETS: path.join(scratch, 'none.json'), MAIA_PUSH: 'off', INVOCATION_ID: '' }, stdio: 'ignore' });
   const ping = () => new Promise((ok, no) => http.get(`http://127.0.0.1:${PORT}/`, r => { r.resume(); ok(); }).on('error', no));
   for (let i = 0; i < 60; i++) { try { await ping(); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
   const b = await chromium.launch();

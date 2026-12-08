@@ -722,3 +722,20 @@ exercise the rest of 24444f2; the release has one. At any width from 320 to
 1400 px, every bar tall enough for a label has one, inside the screen
 (33baea1). `--unit` skips the page.
 
+Ur and the house's socket server (`props-ur.cjs`, socket.io-client in the test
+tools folder: `npm i socket.io-client@4 --prefix /tmp/malik-test-tools`):
+whatever a client sends, every pawn stays on the 800 × 800 board and only the
+one it names moves (25cf730). The rule found that one message, a pawn index
+of 1.5, stopped the whole server, every site in it; and a second, a roll of
+the dice with no payload, did the same. Both handlers now read what they are
+sent without trusting it, and a second property sends any payload, with or
+without a reply callback, to every event of the socket server (Ur, the
+Valentine pages, Glyphs, Vitrine). The check restarts its own server after a
+case that stops it, so each case is judged alone.
+
+The board (`props-board.cjs`, through `window.HouseBoard`, the journeys the
+page lends to the checks): a journey between rooms that share a way turns at
+their fork, shorter than by the hall and never near it, and rooms that share
+nothing meet in the hall (7c6bd25); every journey is one walk, jumping only
+across the hall's floor or a landing, and the same length both ways.
+
