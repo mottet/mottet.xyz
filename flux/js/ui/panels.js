@@ -13,7 +13,7 @@ function sourceLine(prov, id) {
   const s = prov.sources[r.source];
   const loc = r.locator || {};
   const where = [loc.table && `tableau ${String(loc.table).replace(/^(\d)(\d{3})$/, '$1.$2')}`, loc.sheet && `feuille ${loc.sheet}`, loc.cell && `cellule ${loc.cell}`, loc.row && `ligne « ${loc.row} »`, loc.op && `opération ${loc.op} (${loc.side === 'emplois' ? 'emplois' : 'ressources'} ${loc.sector})`, loc.na_item && `${loc.sector} ${loc.na_item} ${loc.time}`, loc.file && loc.file, loc.page && `page ${loc.page}`].filter(Boolean).join(', ');
-  return h('li.source', h('a', { href: s.url, target: '_blank', rel: 'noopener' }, `${s.org}, ${s.title}`), h('span.where', ` — ${where}`), h('span.meta', `${T.retrieved} ${formatDate(r.retrieved)}${s.licence ? `, ${LICENCES[s.licence] || s.licence}` : ''}`));
+  return h('li.source', h('a', { href: s.url, target: '_blank', rel: 'noopener' }, `${s.org}, ${s.title}`), h('span.where', ` — ${where}`), h('span.meta', [r.retrieved && `${T.retrieved} ${formatDate(r.retrieved)}`, s.licence && (LICENCES[s.licence] || s.licence)].filter(Boolean).join(', ')));
 }
 
 /** Details of a node or a ribbon, with its official sources. */
@@ -133,7 +133,7 @@ export function sourcesList(prov, ids) {
     const loc = r.locator || {};
     const what = loc.table ? `tableau ${String(loc.table).replace(/^(\d)(\d{3})$/, '$1.$2')}` : (loc.file ? loc.file : (loc.na_item ? 'gov_10a_main' : ''));
     const list = cells.filter(Boolean);
-    return h('li.source', h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.title), h('span.where', [what, list.length ? (list.length > 6 ? `${list.length} cellules` : list.join(', ')) : ''].filter(Boolean).join(' — ')), h('span.meta', `${s.org}, ${T.retrieved} ${formatDate(r.retrieved)}, ${LICENCES[s.licence] || s.licence}`));
+    return h('li.source', h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.title), h('span.where', [what, list.length ? (list.length > 6 ? `${list.length} cellules` : list.join(', ')) : ''].filter(Boolean).join(' — ')), h('span.meta', [s.org, r.retrieved && `${T.retrieved} ${formatDate(r.retrieved)}`, LICENCES[s.licence] || s.licence].filter(Boolean).join(', ')));
   })));
 }
 

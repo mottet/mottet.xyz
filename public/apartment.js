@@ -63,8 +63,8 @@ async function buildApartment(T) {
   renderer.setClearColor('#354d42');
   world.append(renderer.domElement);
   const scene = new T.Scene();
-  scene.background = new T.Color('#465e4c');
-  scene.fog = new T.Fog('#6c7553', 17, 34);
+  scene.background = new T.Color('#4d665b');
+  scene.fog = new T.Fog('#75857a', 17, 34);
   const camera = new T.PerspectiveCamera(56, 1, .08, 65);
   const raycaster = new T.Raycaster();
   const pointer = new T.Vector2();
@@ -82,7 +82,7 @@ async function buildApartment(T) {
     return result;
   };
   const paper = texture(256, 256, (c, w, h) => {
-    c.fillStyle = '#f3ebd6'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#f8f6ef'; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 18000; i++) {
       c.fillStyle = random() > .5 ? '#88795b0c' : '#fffaf113';
       c.fillRect(random() * w, random() * h, 1, 1);
@@ -110,7 +110,7 @@ async function buildApartment(T) {
   const toon = (color, options = {}) => new T.MeshToonMaterial({ color, gradientMap: levels, map: paper, side: T.DoubleSide, ...options });
   const mats = {
     ink: toon('#253f35'), wood: toon('#806342', { map: walnut }), paleWood: toon('#b49561', { map: walnut }),
-    gold: toon('#c3aa78'), cream: toon('#d5c8a4'), plaster: toon('#c4bb97'),
+    gold: toon('#c3aa78'), cream: toon('#e0dbc8'), plaster: toon('#d3d2c0'), tile: toon('#ffffff'),
     sage: toon('#7f906d'), moss: toon('#526d55'), rose: toon('#ad8679'),
     dark: new T.MeshBasicMaterial({ color: '#233c32' }),
     glass: toon('#a7b38a', { emissive: '#6c713e', emissiveIntensity: .14 }),
@@ -184,9 +184,9 @@ async function buildApartment(T) {
   // tile edge are drawn again on the opposite edge so the print is seamless.
   const wallpaper = texture(1024, 1024, (c, w, h) => {
     c.scale(2, 2);
-    c.fillStyle = '#b6b28b'; c.fillRect(0, 0, 512, 512);
+    c.fillStyle = '#a9b59c'; c.fillRect(0, 0, 512, 512);
     c.lineJoin = c.lineCap = 'round';
-    const ink = '#526348';
+    const ink = '#466553';
     const stroke = (draw, color = ink, width = 1.3) => {
       c.beginPath(); draw(); c.strokeStyle = color; c.lineWidth = width; c.stroke();
     };
@@ -200,15 +200,15 @@ async function buildApartment(T) {
           c.bezierCurveTo(x + side * 34, y + 219, x + side * 127, y + 204, x + side * 128, y + 128);
           c.bezierCurveTo(x + side * 127, y + 52, x + side * 34, y + 37, x, y);
         };
-        stroke(vine, '#87916b', 2.6); stroke(vine, '#d6c594', .7);
+        stroke(vine, '#789078', 2.6); stroke(vine, '#cbd0ba', .7);
         stroke(() => {
           c.moveTo(x + side * 112, y + 123);
           c.bezierCurveTo(x + side * 89, y + 77, x + side * 55, y + 92, x + side * 64, y + 111);
           c.bezierCurveTo(x + side * 72, y + 126, x + side * 86, y + 111, x + side * 75, y + 106);
-        }, '#949c74', 1.2);
+        }, '#849a80', 1.2);
         for (let i = 0; i < 3; i++) {
           c.beginPath(); c.arc(x + side * (39 + i * 9), y + 14 + i * 10, 1.3, 0, Math.PI * 2);
-          c.fillStyle = '#c9b883'; c.fill();
+          c.fillStyle = '#b9b48e'; c.fill();
         }
       }
     }
@@ -220,12 +220,12 @@ async function buildApartment(T) {
       c.bezierCurveTo(19, -54, 24, -32, 14, -17);
       c.bezierCurveTo(8, -9, 3, -6, 0, 0);
       c.fillStyle = color; c.fill(); c.strokeStyle = ink; c.lineWidth = 1.4; c.stroke();
-      stroke(() => { c.moveTo(0, -3); c.bezierCurveTo(-4, -29, -3, -51, 0, -72); }, '#d2c593', 1.1);
+      stroke(() => { c.moveTo(0, -3); c.bezierCurveTo(-4, -29, -3, -51, 0, -72); }, '#c6ccb5', 1.1);
       for (let i = 0; i < 5; i++) {
         const yy = -16 - i * 10, spread = i === 4 ? 9 : 16;
         for (const side of [-1, 1]) stroke(() => {
           c.moveTo(-2, yy + 5); c.quadraticCurveTo(side * spread * .65, yy - 1, side * spread, yy - 9);
-        }, '#627451', .8);
+        }, '#557460', .8);
       }
       c.restore();
     };
@@ -243,10 +243,10 @@ async function buildApartment(T) {
     const flower = (x, y, mirror) => {
       c.save(); c.translate(x, y); c.scale(mirror, 1);
       petal(-.65, 39, 20, '#c4a59b'); petal(.65, 39, 20, '#c4a59b');
-      petal(0, 47, 16, '#e1cf9c');
+      petal(0, 47, 16, '#d9dcc9');
       petal(-2.08, 37, 25, '#ac8e85', true); petal(2.08, 37, 25, '#ac8e85', true);
-      petal(Math.PI, 30, 17, '#d3b397', true);
-      stroke(() => { c.moveTo(-6, 8); c.quadraticCurveTo(0, -12, 6, 8); }, '#e7c578', 3);
+      petal(Math.PI, 30, 17, '#d2aea0', true);
+      stroke(() => { c.moveTo(-6, 8); c.quadraticCurveTo(0, -12, 6, 8); }, '#dcbf80', 3);
       for (const side of [-1, 1]) stroke(() => {
         c.moveTo(0, 8); c.quadraticCurveTo(side * 10, 18, side * 12, 30);
       }, ink, 1.5);
@@ -328,10 +328,10 @@ async function buildApartment(T) {
       ball(g, .255 * Math.cos(a), -.235, .255 * Math.sin(a) + (wall ? .2 : 0), .022, mats.amber);
     }
     glow(g, [0, -.12, wall ? .3 : 0], 1.7);
-    const light = new T.PointLight('#ffce7c', 2.8, 7, 1.5); light.position.set(0, -.2, wall ? .4 : 0); g.add(light);
+    const light = new T.PointLight('#ffdca6', 2.5, 7, 1.5); light.position.set(0, -.2, wall ? .4 : 0); g.add(light);
   }
-  scene.add(new T.HemisphereLight('#e3d6b5', '#456358', .85));
-  scene.add(new T.AmbientLight('#b3b797', .35));
+  scene.add(new T.HemisphereLight('#efe9dc', '#4a6b68', 1.1));
+  scene.add(new T.AmbientLight('#c9d3d6', .5));
   const sunset = new T.DirectionalLight('#e6c398', .9); sunset.position.set(-4, 7, -5); scene.add(sunset);
   const dusk = new T.DirectionalLight('#94b6ad', .6); dusk.position.set(4, 3, 8); scene.add(dusk);
 
@@ -416,14 +416,14 @@ async function buildApartment(T) {
     const geo = new T.ShapeGeometry(outline, 40); geo.rotateX(Math.PI / 2);
     mesh(geo, upstairs ? mats.paleWood : mats.sage, parent);
     const tile = new T.PlaneGeometry(.39, .39); tile.rotateX(-Math.PI / 2);
-    const tiles = new T.InstancedMesh(tile, upstairs ? mats.paleWood : mats.cream, 1250);
+    const tiles = new T.InstancedMesh(tile, upstairs ? mats.paleWood : mats.tile, 1250);
     const dummy = new T.Object3D(); let count = 0;
     for (let z = -5.4; z < 12; z += .43) for (let x = -4.6; x <= 4.6; x += .43) {
       if (upstairs && Math.hypot(x - 2.6, z + 3.65) < 1.55) continue;
       if (Math.hypot(x, z - 1) < 2.1) continue;
       dummy.position.set(x, .008, z); dummy.rotation.y = 0;
       dummy.updateMatrix(); tiles.setMatrixAt(count, dummy.matrix);
-      tiles.setColorAt(count++, new T.Color(upstairs ? ['#b48e5b', '#8f754e', '#c1a06e'][Math.floor(random() * 3)] : ['#bdc09a', '#d1c29a', '#a6b18b'][Math.floor(random() * 3)]));
+      tiles.setColorAt(count++, new T.Color(upstairs ? ['#b48e5b', '#8f754e', '#c1a06e'][Math.floor(random() * 3)] : ['#c3cdb9', '#ddd9c8', '#9db3a0'][Math.floor(random() * 3)]));
     }
     tiles.count = count; tiles.instanceMatrix.needsUpdate = true; parent.add(tiles);
     for (const [r, material] of [[2.07, mats.ink], [1.96, mats.gold], [1.90, mats.moss], [1.77, mats.cream]]) {

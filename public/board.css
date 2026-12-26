@@ -24,14 +24,17 @@ body.board-home {
 .board.is-moving::after, .board.is-dragging::after { content: ""; position: absolute; inset: 0; z-index: 1; touch-action: none; }
 .board .world { isolation: isolate; position: absolute; left: 0; top: 0; width: 4000px; height: 4000px; transform-origin: 0 0; will-change: transform; }
 .board .world > svg { display: block; width: 4000px; height: 4000px; touch-action: none; user-select: none; -webkit-user-select: none; }
-.board-header { position: fixed; top: 0; left: 0; right: 0; z-index: 2; padding: 18px 4% 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; pointer-events: none; background: linear-gradient(#12251ddb, #12251d55 65%, #12251d00); }
+.board-header { position: fixed; top: 0; left: 0; right: 0; z-index: 2; padding: 18px 4% 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px; pointer-events: none; }
 .board-header > * { pointer-events: auto; }
-.board-brand { display: flex; align-items: center; gap: 14px; }
-.board-brand-mark { width: 34px; height: 40px; fill: none; stroke: var(--board-cream); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-.board-brand-name { font-family: Federo, Georgia, serif; font-size: 32px; letter-spacing: 1.5px; text-transform: uppercase; }
-.board-header-nav { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
-.board-button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid #c9ab6a88; border-radius: 16px 16px 4px 4px; background: #1a2d24cc; color: var(--board-cream); cursor: pointer; font-family: Federo, Georgia, serif; font-size: 13px; letter-spacing: .8px; transition: background .2s, border-color .2s; }
-.board-button:hover { background: #2e4c3d; border-color: var(--board-brass); }
+.board-brand { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 18px 4px 14px; border: 1px solid #a98e5c; border-radius: 20px 20px 4px 4px; background: #1d3128; box-shadow: 0 10px 26px -8px #0f1c1799; }
+.board-brand-mark { width: 27px; height: 32px; fill: none; stroke: var(--board-cream); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.board-brand-name { font-family: Federo, Georgia, serif; font-size: 25px; letter-spacing: 1.2px; text-transform: uppercase; }
+/* One plate of four tools, parted by hairlines. */
+.board-header-nav { display: flex; border: 1px solid #a98e5c; border-radius: 20px 20px 4px 4px; background: #1d3128; box-shadow: 0 10px 26px -8px #0f1c1799; overflow: hidden; }
+.board-button { display: flex; align-items: center; justify-content: center; width: 50px; height: 48px; padding: 0; border: 0; border-left: 1px solid #c9ab6a40; background: none; color: var(--board-cream); cursor: pointer; font-family: Federo, Georgia, serif; font-size: 13px; letter-spacing: .8px; transition: background .2s, border-color .2s; }
+.board-button:first-child { border-left: 0; }
+.board-header-nav .board-button:focus-visible { outline-offset: -4px; }
+.board-button:hover { background: #2e4c3d; }
 .board-button[aria-pressed="true"] { background: var(--board-brass); color: #2f2412; }
 .board-button svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.1; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -64,9 +67,10 @@ body.board-home {
 
 @media (max-width: 720px) {
   .board-header { padding: 14px 3% 18px; gap: 10px; }
-  .board-brand-mark { width: 26px; height: 31px; }
-  .board-brand-name { font-size: 22px; }
-  .board-button { width: 40px; height: 40px; }
+  .board-brand { padding: 4px 14px 4px 11px; gap: 9px; }
+  .board-brand-mark { width: 22px; height: 26px; }
+  .board-brand-name { font-size: 19px; }
+  .board-button { width: 44px; height: 46px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .board-button, .world-sign-emblem { transition: none; }

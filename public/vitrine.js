@@ -214,6 +214,9 @@
     return g.phase === 'give' ? `${them} is choosing a vase for you…` : `${them} is setting the vase you chose…`;
   }
 
+  // A mixed arrangement for the cabinet at rest, so that neighbours differ.
+  const ON_SHOW = [9, 6, 0, 15, 4, 11, 13, 2, 3, 12, 10, 5, 14, 1, 7, 8];
+
   // ---- Rendering ---------------------------------------------------------
   function render() {
     const g = state.game;
@@ -223,7 +226,8 @@
     statusLine.innerHTML = statusText();
     if (!g) {
       scoreBox.innerHTML = '';
-      niches.forEach(n => { n.className = 'v-niche'; n.innerHTML = ''; n.setAttribute('aria-label', 'Empty niche'); });
+      // At rest the set is on show, one vase to a niche; a game empties the cabinet.
+      niches.forEach((n, cell) => { n.className = 'v-niche'; n.innerHTML = `<span class="v-show" aria-hidden="true">${vase(ON_SHOW[cell], { label: false })}</span>`; n.setAttribute('aria-label', 'On show before a game'); });
       winline.innerHTML = '';
       return;
     }

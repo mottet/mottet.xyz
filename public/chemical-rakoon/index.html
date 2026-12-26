@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no">
-		<title>Chemical Rakoon</title>
+		<title>Chemical Rakoon · Mottet</title>
 		<style>
 body {
 	touch-action: none;
@@ -11,7 +11,7 @@ body {
 	border: 0 none;
 	padding: 0;
 	text-align: center;
-	background-color: black;
+	background: #101d18;
 }
 
 #canvas {
@@ -25,12 +25,10 @@ body {
 }
 
 .godot {
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	color: #e0e0e0;
-	background-color: #3b3943;
-	background-image: linear-gradient(to bottom, #403e48, #35333c);
-	border: 1px solid #45434e;
-	box-shadow: 0 0 1px 1px #2f2d35;
+	font: 18px/1.4 'Cormorant Garamond', Georgia, serif;
+	color: #efe2a8;
+	background: #1a2d24;
+	border: 1px solid #8c7349;
 }
 
 /* Status display */
@@ -42,38 +40,38 @@ body {
 	right: 0;
 	bottom: 0;
 	display: flex;
+	flex-direction: column;
+	gap: 22px;
 	justify-content: center;
 	align-items: center;
 	/* don't consume click events - make children visible explicitly */
 	visibility: hidden;
 }
 
-#status-progress {
-	width: 366px;
-	height: 7px;
-	background-color: #38363A;
-	border: 1px solid #444246;
-	padding: 1px;
-	box-shadow: 0 0 2px 1px #1B1C22;
-	border-radius: 2px;
-	visibility: visible;
-}
+/* The house's laboratory waits while the game is fetched: a flask on its
+   stand, and a glass tube that fills. Shown only with a status under it. */
+.lab-wait { width: min(300px, 62vw); color: #efe2a8; }
+.lab-wait svg { display: block; width: 100%; height: auto; }
+.lab-wait p { margin: 18px 0 0; font: 30px/1.1 Federo, Georgia, serif; letter-spacing: .5px; }
+#status:has(#status-progress[style*="block"], #status-indeterminate[style*="block"]) .lab-wait { visibility: visible; }
 
-@media only screen and (orientation:portrait) {
-	#status-progress {
-		width: 61.8%;
-	}
+#status-progress {
+	box-sizing: border-box;
+	width: min(300px, 62vw);
+	height: 10px;
+	padding: 2px;
+	border: 1px solid #c9ab6a;
+	border-radius: 5px;
+	background: #0b1511;
+	visibility: visible;
 }
 
 #status-progress-inner {
 	height: 100%;
 	width: 0;
-	box-sizing: border-box;
-	transition: width 0.5s linear;
-	background-color: #202020;
-	border: 1px solid #222223;
-	box-shadow: 0 0 1px 1px #27282E;
 	border-radius: 3px;
+	background: linear-gradient(#9fdcc0, #3f8d77);
+	transition: width 0.5s linear;
 }
 
 #status-indeterminate {
@@ -87,7 +85,7 @@ body {
 	height: 0;
 	border-style: solid;
 	border-width: 9px 3px 0 3px;
-	border-color: #2b2b2b transparent transparent transparent;
+	border-color: #3a4c42 transparent transparent transparent;
 	transform-origin: center 21px;
 	position: absolute;
 }
@@ -121,6 +119,13 @@ body {
 			Please try updating or use a different browser.
 		</canvas>
 		<div id="status">
+			<div class="lab-wait"><svg viewBox="0 0 300 230" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M26 218H274" stroke="#c9ab6a" stroke-width="3"/><path d="M52 218C58 206 60 180 60 24M60 60H142M60 160H206" stroke="#c9ab6a" stroke-width="4"/><path d="M112 172C104 188 104 204 98 218M190 172C198 188 198 204 204 218" stroke="#8c7349" stroke-width="3"/>
+				<path d="M108 128C118 116 134 124 148 118C164 112 182 122 196 128C202 142 194 158 176 158H128C110 158 102 144 108 128Z" fill="#3f8d77"/><path d="M108 128C118 116 134 124 148 118C164 112 182 122 196 128" stroke="#9fdcc0" stroke-width="2"/>
+				<path d="M138 34V80C126 98 100 118 100 138C100 152 112 160 126 160H178C192 160 204 152 204 138C204 118 178 98 166 80V34M132 34H172" stroke="#e8f1ea" stroke-width="3"/><path d="M116 124C122 114 132 106 138 98" stroke="#fff" stroke-width="3" opacity=".6"/>
+				<path d="M166 52C192 40 206 60 220 52C240 42 244 66 240 86V120" stroke="#e8f1ea" stroke-width="3"/><path d="M226 124H254V204C254 212 226 212 226 204Z" stroke="#e8f1ea" stroke-width="3"/><path d="M228 176C236 172 244 180 252 176V203C252 209 228 209 228 203Z" fill="#c98a3a"/>
+				<path d="M150 214C140 206 142 196 150 184C152 192 160 196 158 206C157 211 154 213 150 214Z" fill="#e2924a"/><path d="M130 142C132 138 138 138 138 143C137 147 131 147 130 142ZM156 136C158 133 163 134 162 138C160 141 156 140 156 136ZM176 146C178 143 182 144 182 147C180 150 176 150 176 146Z" fill="#9fdcc0"/>
+				<path d="M20 24C34 6 48 14 60 24C54 6 72 4 82 12" stroke="#7d9a72" stroke-width="2.500"/></svg><p>Chemical Rakoon</p></div>
 			<div id="status-progress" style="display: none;" oncontextmenu="event.preventDefault();">
 				<div id ="status-progress-inner"></div>
 			</div>
@@ -166,7 +171,7 @@ const engine = new Engine(GODOT_CONFIG);
 			Array.prototype.slice.call(statusIndeterminate.children).forEach((child) => {
 				child.style.borderTopColor = '';
 			});
-			statusIndeterminate.children[i].style.borderTopColor = '#dfdfdf';
+			statusIndeterminate.children[i].style.borderTopColor = '#e2c98a';
 		}
 	}
 

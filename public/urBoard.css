@@ -89,4 +89,9 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid var(--gold); out
 	.dice-controls { gap: 4px; }
 	#dice-result { min-width: 14px; font-size: 22px; }
 }
+/* Held upright, the table sits in the middle of the room, clear of the plate. */
+@media (max-width: 760px) and (orientation: portrait) {
+	body { display: grid; align-content: center; padding: 12px 12px 84px; }
+	.game-layout { width: 100%; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

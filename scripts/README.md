@@ -1,5 +1,19 @@
 # House navigation
 
+## The look of each page (December 2026)
+
+Every page is made of one material. The hall is a framed picture on paper, with
+its caption below and, on phones, the rooms of the floor as a printed list
+(`.house-index`). The drawing studio is an easel before the hall's wallpaper.
+Glyphs plays in a tower study at dusk (`.arena-room`, inline in `glyphs.html`);
+the caster is a shared cloak (`#g-cloaked`) to which each pose adds its arms.
+The grimoire is a paper book, the forge the same type on the dark table. The
+Vitrine cabinet shows all sixteen vases until a game starts. Chemical Rakoon and
+Musical Mining have loading screens of their own. Labels are set in sentence
+case; capitals are kept for page titles and a few names. In Glyphs and Vitrine
+the brass plate heads the page, so it never covers a control; elsewhere it
+floats at the foot.
+
 `/board.html` is a second home page that lays the house out flat, as a board
 game far larger than the screen. `board.js` draws a 4000-unit world in one SVG
 and uses its viewBox as a camera, which starts zoomed on the hall medallion, set

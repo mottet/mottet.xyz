@@ -22,15 +22,18 @@ body {
 	padding: 18px 16px 104px;
 	color: var(--ink);
 	background:
-		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='180' viewBox='0 0 120 180'%3E%3Cpath d='M60 0C28 30 92 60 60 90S28 150 60 180' fill='none' stroke='%23b9b08c' stroke-width='1.1' opacity='.55'/%3E%3Cpath d='M60 90C40 80 34 60 42 48C56 56 62 72 60 90ZM60 90C80 100 86 120 78 132C64 124 58 108 60 90Z' fill='%23c9c09a' opacity='.45'/%3E%3Ccircle cx='60' cy='45' r='3' fill='%23c4a9a0' opacity='.5'/%3E%3C/svg%3E") 0 0 / 120px 180px,
-		radial-gradient(ellipse at 50% 0, #f7f1e0, transparent 70%),
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='180' viewBox='0 0 120 180'%3E%3Cpath d='M60 0C28 30 92 60 60 90S28 150 60 180' fill='none' stroke='%23b9b08c' stroke-width='1.1' opacity='.3'/%3E%3Cpath d='M60 90C40 80 34 60 42 48C56 56 62 72 60 90ZM60 90C80 100 86 120 78 132C64 124 58 108 60 90Z' fill='%23c9c09a' opacity='.25'/%3E%3Ccircle cx='60' cy='45' r='3' fill='%23c4a9a0' opacity='.25'/%3E%3C/svg%3E") 0 0 / 120px 180px,
+		radial-gradient(ellipse 60% 70% at 35% 40%, #fbf5e4, transparent 100%),
 		var(--paper);
 	font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
 	font-size: 18px;
 	line-height: 1.4;
 	-webkit-font-smoothing: antialiased;
 }
-body.house-room { padding-bottom: 104px; }
+body.house-room { display: flex; flex-direction: column; padding-top: 14px; padding-bottom: 40px; }
+/* The brass plate heads the page here, so that it never covers a vase. */
+body.house-room > .house-room-nav { order: -1; position: static; transform: none; align-self: center; margin: 0 0 12px; box-shadow: none; }
+body.house-room > .v-room { width: 100%; }
 button, input { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
 button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--brass-deep); outline-offset: 3px; }
 .v-defs { position: absolute; width: 0; height: 0; }
@@ -43,10 +46,10 @@ body:not(.house-room) .v-fallback { display: inline-block; position: fixed; left
 .v-head h1 { margin: 0; font: 400 clamp(34px, 6vw, 52px)/1 Federo, Georgia, serif; letter-spacing: 6px; text-transform: uppercase; color: var(--ink); }
 .v-tagline { margin: 6px 0 0; font-style: italic; color: var(--ink-soft); }
 
-.v-table { display: grid; grid-template-columns: minmax(0, 560px) minmax(280px, 380px); justify-content: center; gap: 28px; align-items: start; }
+.v-table { display: grid; grid-template-columns: minmax(0, 560px) minmax(300px, 400px); justify-content: center; gap: clamp(28px, 5vw, 64px); align-items: start; }
 
 /* The cabinet: a walnut case with an arched cornice and sixteen velvet niches. */
-.v-cabinet-wrap { position: relative; justify-self: end; width: min(100%, max(320px, calc((100svh - 210px) / 1.4))); filter: drop-shadow(0 14px 22px #2a1d1240); }
+.v-cabinet-wrap { position: relative; justify-self: end; width: min(100%, max(320px, calc((100svh - 270px) / 1.4))); filter: drop-shadow(0 14px 22px #2a1d1240); }
 .v-cornice svg { display: block; width: 100%; height: clamp(34px, 7vw, 52px); }
 .v-cabinet {
 	position: relative;
@@ -73,7 +76,7 @@ body:not(.house-room) .v-fallback { display: inline-block; position: fixed; left
 	border-radius: 50% 50% 4px 4px / 26% 26% 4px 4px;
 	background:
 		linear-gradient(180deg, transparent 0 91%, #6b4a30 91% 93%, #c9ab6a 93% 94%, #4a3220 94%),
-		radial-gradient(ellipse at 50% 30%, #335042, var(--velvet) 60%, var(--velvet-deep));
+		radial-gradient(ellipse 60% 46% at 50% 4%, #ffe3a066, transparent), radial-gradient(ellipse at 50% 34%, #40624f, var(--velvet) 62%, var(--velvet-deep));
 	box-shadow: inset 0 0 0 1.5px #c9ab6a99, inset 0 6px 14px #0b140f99;
 	cursor: default;
 	overflow: hidden;
@@ -93,6 +96,8 @@ body:not(.house-room) .v-fallback { display: inline-block; position: fixed; left
 .v-niche.is-danger::after { content: ''; position: absolute; top: 8%; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 2px #f6e9e0aa; z-index: 3; }
 .v-niche .v-vase { width: 86%; height: auto; }
 .v-niche .is-ghost { opacity: .45; }
+/* Before a game the whole set stands in the cabinet, there to be looked at. */
+.v-show { display: contents; }
 .v-winline { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: visible; }
 .v-winline path { fill: none; stroke: var(--glow); stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 5px #f3d98f); stroke-dasharray: 600; stroke-dashoffset: 600; animation: v-draw .7s .25s ease-out forwards; }
 @keyframes v-draw { to { stroke-dashoffset: 0; } }
@@ -109,9 +114,9 @@ body:not(.house-room) .v-fallback { display: inline-block; position: fixed; left
 .v-score .is-turn { color: var(--rose); }
 .v-score .is-turn::before { content: '❧ '; }
 .v-score b { font-weight: 400; font-size: 18px; margin: 0 4px; }
-.v-status { margin: 0; min-height: 2.8em; font-size: 21px; line-height: 1.3; }
+.v-status { margin: 0; min-height: 2.6em; font-size: 24px; line-height: 1.3; }
 .v-status em { color: var(--rose); }
-.v-label { display: block; font: 12px/1.3 Federo, Georgia, serif; letter-spacing: 1.4px; text-transform: uppercase; color: var(--brass-deep); }
+.v-label { display: block; font: 16px/1.3 Federo, Georgia, serif; letter-spacing: .3px; color: var(--brass-deep); }
 
 .v-hand { display: flex; align-items: center; gap: 14px; padding: 10px 14px; min-height: 104px; border-radius: 14px; background: linear-gradient(180deg, #2e4a3c, var(--velvet)); color: #efe2c3; box-shadow: inset 0 0 0 1px #c9ab6a99, 0 6px 16px #2a1d1230; }
 .v-hand .v-label { color: var(--brass); }
@@ -135,7 +140,7 @@ body:not(.house-room) .v-fallback { display: inline-block; position: fixed; left
 .v-actions { display: flex; gap: 10px; }
 .v-actions:has(> [hidden]:only-child) { display: none; }
 .v-after { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.v-btn { min-height: 44px; padding: 8px 18px; border: 1px solid var(--brass-deep); border-radius: 22px 22px 6px 6px; background: #f7f1e1; color: var(--ink); font: 15px/1.2 Federo, Georgia, serif; letter-spacing: .8px; cursor: pointer; transition: background .15s, transform .1s; }
+.v-btn { min-height: 48px; padding: 8px 18px; border: 1px solid var(--brass-deep); border-radius: 18px 18px 4px 4px; background: #fbf6e8; color: var(--ink); font: 17px/1.2 Federo, Georgia, serif; letter-spacing: .4px; cursor: pointer; transition: background .15s, transform .1s; }
 .v-btn:hover { background: #fffaf0; }
 .v-btn:active { transform: translateY(1px); }
 .v-btn-primary { background: var(--ink); color: #f3e9cf; border-color: #1a2620; box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 3px #c9ab6a88; }
@@ -146,20 +151,23 @@ body:not(.house-room) .v-fallback { display: inline-block; position: fixed; left
 .v-toggle input { accent-color: var(--ink); width: 16px; height: 16px; align-self: center; }
 .v-toggle small { font-size: 14px; font-style: italic; }
 
-.v-setup { display: flex; flex-direction: column; gap: 12px; }
-.v-choice { margin: 0; padding: 10px 14px 14px; border: 1px solid #b5a37a; border-radius: 14px 14px 4px 4px; background: #f7f1e1cc; }
-.v-choice legend { padding: 0 6px; font: 14px/1.3 Federo, Georgia, serif; letter-spacing: 1.2px; text-transform: uppercase; color: var(--brass-deep); }
+.v-setup { display: flex; flex-direction: column; }
+.v-choice { margin: 0; padding: 4px 0 24px; border: 0; }
+.v-choice + .v-choice { padding-top: 0; }
+.v-choice legend { display: flex; align-items: center; gap: 14px; width: 100%; padding: 0 0 10px; font: 400 22px/1.3 Federo, Georgia, serif; letter-spacing: .3px; color: var(--ink); }
+.v-choice legend::after { content: ''; flex: 1; height: 1px; background: #b5a37a99; }
 .v-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .v-row > .v-btn { flex: 1 1 auto; }
 .v-join { display: flex; gap: 6px; flex: 1 1 150px; }
-.v-join input { width: 6.5ch; min-width: 0; flex: 1; min-height: 44px; padding: 6px 10px; border: 1px solid var(--brass-deep); border-radius: 8px; background: #fffaf0; font: 18px/1 Federo, Georgia, serif; letter-spacing: 4px; text-transform: uppercase; text-align: center; }
+.v-join input { width: 6.5ch; min-width: 0; flex: 1; min-height: 48px; padding: 6px 10px; border: 1px solid var(--brass-deep); border-radius: 4px; background: #fffaf0; font: 18px/1 Federo, Georgia, serif; letter-spacing: 4px; text-transform: uppercase; text-align: center; }
 .v-online { margin-top: 10px; }
 .v-online-status { margin: 0 0 8px; font-style: italic; }
 .v-invite { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .v-code { align-self: center; padding: 4px 18px; font: 34px/1.2 Federo, Georgia, serif; letter-spacing: 10px; border-bottom: 2px solid var(--brass); }
 
-.v-rules { padding: 10px 14px; border-top: 1px solid #b5a37a88; font-size: 17px; }
-.v-rules summary { cursor: pointer; font: 14px/1.3 Federo, Georgia, serif; letter-spacing: 1.2px; text-transform: uppercase; color: var(--brass-deep); }
+.v-rules { padding: 16px 0; border-top: 1px solid #b5a37a99; font-size: 17px; }
+.v-rules summary { cursor: pointer; font: 18px/1.3 Federo, Georgia, serif; letter-spacing: .3px; color: var(--ink); }
+.v-rules summary::marker { color: var(--brass-deep); font-size: .8em; }
 .v-rules p { margin: 10px 0; }
 .v-key { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .v-key li { display: grid; grid-template-columns: 30px 1fr 30px 1fr; align-items: end; gap: 6px; }
@@ -176,11 +184,14 @@ body:not(.house-room) .v-fallback { display: inline-block; position: fixed; left
 	.v-side { display: contents; }
 	.v-score { order: 1; }
 	.v-status { order: 2; min-height: 0; font-size: 19px; text-align: center; }
-	.v-cabinet-wrap { order: 3; align-self: center; width: min(100%, max(240px, calc((100svh - 400px) / 1.32))); }
+	.v-cabinet-wrap { order: 3; align-self: center; width: min(100%, max(240px, calc((100svh - 530px) / 1.32))); }
 	.v-play, .v-setup { order: 4; }
 	.v-rules { order: 5; }
 	.v-head { margin-bottom: 10px; }
-	body.is-playing .v-tagline { display: none; }
+	body.is-playing .v-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+	/* At rest the cabinet makes room for the first choice below it. */
+	body:not(.is-playing) .v-cabinet-wrap { width: min(100%, max(230px, calc((100svh - 500px) / 1.32))); }
+	body:not(.is-playing) .v-status { display: none; }
 	.v-hand { min-height: 70px; padding: 6px 12px; }
 	.v-hand-vase { width: 40px; }
 	.v-hand-vase:empty::before { width: 32px; height: 46px; }

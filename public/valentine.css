@@ -1,0 +1,4 @@
+/* Two people, one garden at night. The game is a p5 canvas in a brass frame. */
+body { margin: 0; min-height: 100svh; display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 22px; padding: 20px; box-sizing: border-box; background: radial-gradient(ellipse at 50% 30%, #4a2f55, #1d1329 75%); color: #f4dfe0; font: italic 20px/1.4 'Cormorant Garamond', Georgia, serif; text-align: center; }
+canvas { max-width: 100%; height: auto !important; border-radius: 40px 40px 4px 4px; box-shadow: 0 0 0 5px #1d1329, 0 0 0 7px #c9ab6a, 0 26px 60px #0009; }
+.how { margin: 0; }

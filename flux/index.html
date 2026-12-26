@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-tag="flux-8">
+<html lang="fr" data-tag="flux-9">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,9 +13,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;1,400&family=Public+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="flux.css?v=flux-8">
+<link rel="stylesheet" href="flux.css?v=flux-9">
 <script>try{var t=localStorage.getItem('flux-theme');var q=new URLSearchParams(location.search).get('t');t=q==='clair'||q==='sombre'?q:t;if(t==='clair')document.documentElement.dataset.theme='light';else if(t==='sombre')document.documentElement.dataset.theme='dark';}catch(e){}</script>
-<link rel="modulepreload" href="flux.js?v=flux-8">
+<link rel="modulepreload" href="flux.js?v=flux-9">
 <link rel="modulepreload" href="js/model.js">
 <link rel="modulepreload" href="js/layout.js">
 <link rel="modulepreload" href="js/scene.js">
@@ -44,7 +44,6 @@
   <button type="button" id="btn-sources" aria-expanded="false" aria-controls="sources">Sources</button>
   <button type="button" id="btn-table" aria-expanded="false" aria-controls="table-wrap">Tableau</button>
   <button type="button" id="btn-link">Copier le lien</button>
-  <label class="theme">Thème <select id="theme" name="theme"><option value="auto">Automatique</option><option value="clair">Clair</option><option value="sombre">Sombre</option></select></label>
 </nav>
 <main class="stage">
   <div class="column-heads" aria-hidden="true"><span>Qui paie</span><span id="head-hub">Administrations publiques</span><span>Qui reçoit</span></div>
@@ -62,12 +61,13 @@
   <div id="table"></div>
 </section>
 <footer class="colophon">
+  <label class="theme">Thème <select id="theme" name="theme"><option value="auto">Automatique</option><option value="clair">Clair</option><option value="sombre">Sombre</option></select></label>
   <p id="footer-sources" class="footer-sources">Sources officielles : chargement…</p>
   <p class="about">Comptes nationaux de l’Insee et transmission à Eurostat, en milliards d’euros courants. Un flux « non ventilé » ou « non détaillé » est une part que la source ne découpe pas : rien ici n’est estimé. Les transferts entre administrations sont consolidés dans le total. Code et méthode : <a href="https://github.com/">mottet.xyz</a>.</p>
 </footer>
 <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="live" class="visually-hidden" aria-live="polite"></div>
-<script type="module" src="flux.js?v=flux-8"></script>
+<script type="module" src="flux.js?v=flux-9"></script>
 </body>
 </html>

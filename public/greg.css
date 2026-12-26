@@ -1,129 +1,14 @@
-.flexbox-centering {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100px;
-}
-
-.container {
-    width: 100%;
-    font-family: Comic Sans MS;
-    font-size: 70px;
-}
-
-.space-letters {
-    display: flex;
-    justify-content: space-around;
-}
-
-@keyframes pulse {
-    0% {
-        color: blue;
-    }
-    50% {
-        color: red;
-    }
-    100% {
-        color: green;
-    }
-}
-
-@keyframes rotate {
-    0%, 100% {
-        transform: rotate(-30deg);
-    }
-    25%, 75% {
-        transform: rotate(0deg);
-    }
-    50% {
-        transform: rotate(30deg);
-    }
-}
-
-.turning-letter {
-    animation: 
-        pulse 3s ease infinite alternate, 
-        rotate 5s linear infinite alternate;
-}
-
-.boulle-bleu {
-    position: relative;
-    height: 250px;
-    width: 250px;
-    margin: 0 auto;
-    background-color: blue;
-    border-radius: 100%;
-    animation:
-        full-rotatation 30s linear infinite;
-}
-
-.oeil {
-    height: 76px;
-    width: 76px;
-    background-color: white;
-    border-radius: 100%;
-    position: absolute;
-    top: 50px;
-    animation:
-        full-rotatation 5s linear infinite;
-}
-
-.oeil.droit {
-    left: 40px;
-}
-
-.oeil.gauche {
-    right: 40px;
-}
-
-.pupille {
-    height: 30px;
-    width: 30px;
-    background-color: black;
-    border-radius: 100%;
-    position: absolute;
-    right: 33px;
-    top: 33px;
-}
-
-@keyframes full-rotatation {
-    0% {
-        transform: rotate(0deg);
-    }
-    100% {
-        transform: rotate(360deg);
-    }
-}
-
-.bouche {
-    height: 76px;
-    width: 76px;
-    background-color: red;
-    border-radius: 100%;
-    position: absolute;
-    left: calc(125px - 38px);
-    bottom: 30px;
-    animation:
-        ouverture-bouche 3s linear infinite alternate;
-}
-
-.interieur-bouche {
-    height: 50px;
-    width: 50px;
-    background-color: blue;
-    border-radius: 100%;
-    position: absolute;
-    left: calc(38px - 25px);
-    bottom: calc(38px - 25px);
-    animation:
-        ouverture-bouche 3s linear infinite alternate;
-}
-
-@keyframes ouverture-bouche {
-    0% {
-        transform: scaleY(0.8);
-    }
-    100% {
-        transform: scaleY(1.2);
-    }
-}
+/* A birthday card for Greg: the same blue fellow, still dizzy, now on a poster. */
+html, body { height: 100%; margin: 0; }
+body { display: grid; place-items: center; overflow: hidden; background: #f3dfae; }
+main { display: grid; place-items: center; width: 100%; height: 100svh; }
+.card { display: block; width: 100%; height: 100%; }
+.letter { font-family: Federo, Georgia, serif; text-anchor: middle; dominant-baseline: central; fill: #b2333f; animation: sway 2.6s ease-in-out infinite alternate, dye 9s linear infinite; }
+.ball { animation: turn 30s linear infinite; }
+.eye { animation: turn 5s linear infinite; }
+.mouth { animation: gasp 3s ease-in-out infinite alternate; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes sway { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+@keyframes gasp { from { transform: scaleY(.7); } to { transform: scaleY(1.12); } }
+@keyframes dye { 0%, 100% { fill: #b2333f; } 33% { fill: #1f4fa3; } 66% { fill: #2d6b5e; } }
+@media (prefers-reduced-motion: reduce) { .letter, .ball, .eye, .mouth { animation: none; } }

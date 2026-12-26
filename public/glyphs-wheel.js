@@ -24,6 +24,8 @@
     }));
     const name = e => cap(S.ELEMENT_NAMES[e]);
     const markers = elements.map(e => `<marker id="${id}-arrow-${e}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="${S.ELEMENT_COLOURS[e]}"/></marker>`).join('');
+    // Labels go on after the discs, so that no disc hides one.
+    const tags = [];
     const edges = S.relations.map(rel => {
       const P = pos[rel.from], Q = pos[rel.to];
       const dx = Q[0] - P[0], dy = Q[1] - P[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
@@ -38,7 +40,7 @@
       const mid = [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2];
       const side = (-uy) * (mid[0] - c) + ux * (mid[1] - c) >= 0 ? 1 : -1;
       const px = -uy * side, py = ux * side;
-      const label = rel.kind, w = label.length * 7 + 14, L = [mid[0] + px * 34, mid[1] + py * 34];
+      const label = rel.kind, w = label.length * 7 + 14, off = Math.hypot(Q[0] - P[0], Q[1] - P[1]) > r * 4.2 ? 15 : 34, L = [mid[0] + px * off, mid[1] + py * off];
       const colourFrom = S.ELEMENT_COLOURS[rel.from], colourTo = S.ELEMENT_COLOURS[rel.to];
       const arrow = (x1, y1, x2, y2, colour, el) => `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${colour}" stroke-width="3" stroke-linecap="round" marker-end="url(#${id}-arrow-${el})"/>`;
       let lines;
@@ -51,8 +53,9 @@
         lines = arrow(P[0] + ux * (r + 3) + px * d, P[1] + uy * (r + 3) + py * d, Q[0] - ux * (r + 8) + px * d, Q[1] - uy * (r + 8) + py * d, colourFrom, rel.from)
           + arrow(Q[0] - ux * (r + 3) - px * d, Q[1] - uy * (r + 3) - py * d, P[0] + ux * (r + 8) - px * d, P[1] + uy * (r + 8) - py * d, colourTo, rel.to);
       }
+      tags.push(`<rect class="wheel-tag" x="${f(L[0] - w / 2)}" y="${f(L[1] - 9)}" width="${w}" height="18" rx="9"/><text class="wheel-tag-text" x="${f(L[0])}" y="${f(L[1] + 4)}" text-anchor="middle">${label}</text>`);
       const says = rel.kind === 'quench' ? 'quench each other: their arrows stop each other in the middle' : 'pass through each other: their arrows cross and each reaches the other';
-      return `<g class="wheel-edge wheel-${rel.kind}" data-pair="${pair}">${lines}<rect class="wheel-tag" x="${f(L[0] - w / 2)}" y="${f(L[1] - 9)}" width="${w}" height="18" rx="9"/><text class="wheel-tag-text" x="${f(L[0])}" y="${f(L[1] + 4)}" text-anchor="middle">${label}</text><title>${esc(name(rel.from))} and ${esc(S.ELEMENT_NAMES[rel.to])} ${says}</title></g>`;
+      return `<g class="wheel-edge wheel-${rel.kind}" data-pair="${pair}">${lines}<title>${esc(name(rel.from))} and ${esc(S.ELEMENT_NAMES[rel.to])} ${says}</title></g>`;
     }).join('');
     const nodes = elements.map(e => {
       const [x, y] = pos[e], label = name(e), font = label.length > 7 ? Math.max(10, r * .36) : r * .44;
@@ -60,7 +63,7 @@
       return `<g class="wheel-node${on}" data-id="${e}" transform="translate(${f(x)} ${f(y)})"${interactive ? ' tabindex="0" role="button"' : ''}><title>${esc(label)}</title><circle r="${f(r)}" fill="${S.ELEMENT_COLOURS[e]}"/><text y="${f(font * .35)}" text-anchor="middle" font-size="${f(font)}">${esc(label)}</text></g>`;
     }).join('');
     const title = elements.map(e => `${name(e)} beats ${S.beats[e].map(b => S.ELEMENT_NAMES[b]).join(' and ') || 'nothing'}`).join('. ');
-    return `<svg class="wheel-svg${interactive ? ' is-interactive' : ''}" viewBox="0 0 ${size} ${size}" role="img" aria-label="The elements. ${esc(title)}."><defs>${markers}</defs>${edges}${nodes}</svg>`;
+    return `<svg class="wheel-svg${interactive ? ' is-interactive' : ''}" viewBox="0 0 ${size} ${size}" role="img" aria-label="The elements. ${esc(title)}."><defs>${markers}</defs>${edges}${nodes}<g class="wheel-tags" pointer-events="none">${tags.join('')}</g></svg>`;
   }
 
   // The same wheel in sentences, one per line of the drawing, for the

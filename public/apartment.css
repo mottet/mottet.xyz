@@ -8,7 +8,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 #apartment { position: relative; width: 100%; height: 100svh; height: 100dvh; isolation: isolate; overflow: hidden; }
 #apartment-world { position: absolute; inset: 0; background: radial-gradient(ellipse at 48% 35%, #b69a64 0, #5b7154 32%, #263c36 80%); }
 #apartment-world canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
-.apartment-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 44%, transparent 30%, #142d2830 68%, #102521a6 100%); }
+.apartment-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 44%, transparent 42%, #142d2822 72%, #10252180 100%); }
 .apartment-vignette::after { content: ''; position: absolute; inset: 0; opacity: .075; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23dfcda9' filter='url(%23grain)' d='M0 0h160v160H0z'/%3E%3C/svg%3E"); }
 .apartment-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--gold); stroke-width: .65; opacity: .58; }
 .apartment-tools { position: absolute; left: max(34px, env(safe-area-inset-left)); top: max(32px, env(safe-area-inset-top)); display: flex; gap: 10px; }
