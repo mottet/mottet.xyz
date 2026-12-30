@@ -279,8 +279,8 @@ __metadata:
   linkType: hard
 
 "engine.io@npm:~6.6.0":
-  version: 6.6.11
-  resolution: "engine.io@npm:6.6.11"
+  version: 6.6.13
+  resolution: "engine.io@npm:6.6.13"
   dependencies:
     "@types/cors": ^2.8.12
     "@types/node": ">=10.0.0"
@@ -290,8 +290,8 @@ __metadata:
     cors: ~2.8.5
     debug: ~4.4.1
     engine.io-parser: ~5.2.1
-    ws: ~8.21.0
-  checksum: 32f6fec67c370e13bcd153f72ffb61289be2255f5dd7c44397d0f217df8e53b6ffbd31584dc8a4a98550835e49e55d59ece60653cf7e08d327e2b4babc94ba88
+    ws: ^8.23.0
+  checksum: 933fc604d8ea47377816ec211bf87ff56c142f899fa07f241a6ca81c25f7c537b1f3566a39d0b7a39f77bdbc3e45fe38e4160c81d204a54926bcf9014cd222b5
   languageName: node
   linkType: hard
 
@@ -685,12 +685,12 @@ __metadata:
   linkType: hard
 
 "qs@npm:~6.16.0":
-  version: 6.16.0
-  resolution: "qs@npm:6.16.0"
+  version: 6.16.3
+  resolution: "qs@npm:6.16.3"
   dependencies:
     es-define-property: ^1.0.1
     side-channel: ^1.1.1
-  checksum: fb97665d1b481fadbcb17cc056f1af95ae93328195bf9536a56142137f4d9cc16fe2a1dab9cd17186c9fa69a7e6fa64a3766f71ffaa7c248ec5555f34d21047b
+  checksum: 69881e49813214fb7a6836c3c06c8b0f4334514c4116c582e515f9560cbd8c7f9085dc0f02eb6950013ba1f8fb3fae80355bee9e1730ef3e1b208e75a4901561
   languageName: node
   linkType: hard
 
@@ -827,12 +827,12 @@ __metadata:
   linkType: hard
 
 "socket.io-adapter@npm:~2.5.2":
-  version: 2.5.8
-  resolution: "socket.io-adapter@npm:2.5.8"
+  version: 2.5.9
+  resolution: "socket.io-adapter@npm:2.5.9"
   dependencies:
     debug: ~4.4.1
-    ws: ~8.21.0
-  checksum: 1d03c73dc160a196115efe85b9e673a413b4a80fa9363d4c46069f036d49855d7047cd558d72b06ae63dac55e4f3ade149a0c927c37faa2a7edf3b508f2ed1f9
+    ws: ^8.23.0
+  checksum: 2a6803164f2343fbf9a504e7f49dcd78e670c48aef775f1e52b037feb4c0b94882ea9ee1981d5b3d6401955879eefec65e31a8f45273f937b1f542a183a96e52
   languageName: node
   linkType: hard
 
@@ -927,9 +927,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ws@npm:~8.21.0":
-  version: 8.21.3
-  resolution: "ws@npm:8.21.3"
+"ws@npm:^8.23.0":
+  version: 8.23.4
+  resolution: "ws@npm:8.23.4"
   peerDependencies:
     bufferutil: ^4.0.1
     utf-8-validate: ">=5.0.2"
@@ -938,6 +938,6 @@ __metadata:
       optional: true
     utf-8-validate:
       optional: true
-  checksum: 8a28a457a997e0d63b5bc4d35344c342c68038c207013196468c35a80f7220397665739026217e836abc40ea7432483de3fee47a64abdedb4e3d0e3f332dc37b
+  checksum: fc456ecec26b637610eea10e41be946d0f87e756430c41b311064a07f8410f4311f178a0a897b192925235c199bc04a0d9702ed733015b00fdaa9bd7d4cd1ba9
   languageName: node
   linkType: hard
